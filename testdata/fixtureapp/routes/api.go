@@ -26,6 +26,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	})
 }
 
+// version returns the framework version.
 func version(*web.Request) *web.Response {
 	return web.JSON(map[string]string{"laravel": laravel.Version})
 }

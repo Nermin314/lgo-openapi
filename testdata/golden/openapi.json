@@ -12,16 +12,16 @@
   ],
   "tags": [
     {
+      "name": "General",
+      "description": ""
+    },
+    {
       "name": "Posts",
       "description": "Package `app/handlers/api/posts` \u2014 the JSON API for blog posts."
     },
     {
       "name": "Comments",
       "description": "Package `app/handlers/api/comments` \u2014 the JSON API for comments on posts."
-    },
-    {
-      "name": "General",
-      "description": ""
     }
   ],
   "paths": {
@@ -31,7 +31,7 @@
         "tags": [
           "General"
         ],
-        "summary": "Framework version",
+        "summary": "Returns the framework version.",
         "x-lgo-handler": "app/routes.version",
         "responses": {
           "200": {
