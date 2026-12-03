@@ -24,6 +24,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Patch("/posts/{post}", posts.Update).Name("posts.update")
 		route.Delete("/posts/{post}", posts.Destroy).Name("posts.destroy")
 		route.Post("/posts/{post}/comments", comments.Store).Name("posts.comments.store")
+		route.Delete("/posts/{post}/comments/{comment}", comments.Destroy).Name("posts.comments.destroy")
 	})
 }
 

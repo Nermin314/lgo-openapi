@@ -100,3 +100,17 @@ func TestConstraints(t *testing.T) {
 		t.Errorf("comment constraint = %+v (all: %v)", got, c)
 	}
 }
+
+func TestAnalyzeFollowsRequestHelpers(t *testing.T) {
+	h := analyzeHandler(t, "app/handlers/api/comments.Destroy")
+	got := map[string]string{}
+	for _, b := range h.Bindings {
+		got[b.Param] = name(b.Model)
+	}
+	if got["post"] != "models.Post" || got["comment"] != "models.Comment" {
+		t.Errorf("bindings found through find(r) = %v", got)
+	}
+	if len(h.Responses) != 1 || h.Responses[0].Status != 204 {
+		t.Errorf("responses = %+v (the helper's return values aren't responses)", h.Responses)
+	}
+}

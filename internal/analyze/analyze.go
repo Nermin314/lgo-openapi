@@ -66,8 +66,8 @@ type Response struct {
 // Analyze reads fd, declared in pkg.
 func Analyze(prog *source.Program, fd *ast.FuncDecl, pkg *packages.Package) *Handler {
 	h := &Handler{}
-	a := &analyzer{prog: prog, h: h, seen: map[*ast.FuncDecl]bool{}}
-	a.function(fd, pkg, 0)
+	a := &analyzer{prog: prog, h: h, seen: map[visit]bool{}}
+	a.function(fd, pkg, 0, false)
 
 	return h
 }
@@ -75,20 +75,30 @@ func Analyze(prog *source.Program, fd *ast.FuncDecl, pkg *packages.Package) *Han
 type analyzer struct {
 	prog *source.Program
 	h    *Handler
-	seen map[*ast.FuncDecl]bool
+	seen map[visit]bool
+}
+
+// visit is a function scanned either for everything or for request reads
+// only, so following a helper for its reads doesn't hide its responses when
+// the handler later returns through it.
+type visit struct {
+	fd        *ast.FuncDecl
+	readsOnly bool
 }
 
 func (a *analyzer) note(format string, args ...any) {
 	a.h.Notes = append(a.h.Notes, fmt.Sprintf(format, args...))
 }
 
-// function scans a function body. depth > 0 is a helper the handler returns
-// through, such as `return respond(post)`.
-func (a *analyzer) function(fd *ast.FuncDecl, pkg *packages.Package, depth int) {
-	if fd.Body == nil || a.seen[fd] {
+// function scans a function body. depth > 0 is a helper: one the handler
+// returns through, such as `return respond(post)`, or (readsOnly) one it
+// passes the request to, such as `board, err := find(r)`.
+func (a *analyzer) function(fd *ast.FuncDecl, pkg *packages.Package, depth int, readsOnly bool) {
+	v := visit{fd, readsOnly}
+	if fd.Body == nil || a.seen[v] {
 		return
 	}
-	a.seen[fd] = true
+	a.seen[v] = true
 	info := pkg.TypesInfo
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
@@ -96,8 +106,9 @@ func (a *analyzer) function(fd *ast.FuncDecl, pkg *packages.Package, depth int) 
 			return false // closures run elsewhere (tasks, callbacks)
 		case *ast.CallExpr:
 			a.call(n, info)
+			a.helper(n, info, depth)
 		case *ast.ReturnStmt:
-			if len(n.Results) == 1 {
+			if len(n.Results) == 1 && !readsOnly {
 				a.result(n.Results[0], info, pkg, depth)
 			}
 		}
@@ -141,6 +152,44 @@ func (a *analyzer) call(c *ast.CallExpr, info *types.Info) {
 	case path == authPkg && (name == "Authorize" || name == "AuthorizeFor"):
 		a.h.Authorizes = true
 	}
+}
+
+// helper follows a call into an application function that is passed the
+// request, such as `board, err := find(r)`, so route bindings, authorization
+// and input reads made there count for the handler. Its own return values
+// aren't responses, so only its request reads are collected.
+func (a *analyzer) helper(c *ast.CallExpr, info *types.Info, depth int) {
+	if depth >= 3 || !passesRequest(c, info) {
+		return
+	}
+	fn, _ := callee(c, info)
+	if fn == nil {
+		return
+	}
+	if fd, pkg := a.prog.Decl(fn); fd != nil {
+		a.function(fd, pkg, depth+1, true)
+	}
+}
+
+// passesRequest reports whether one of the call's arguments is the request.
+func passesRequest(c *ast.CallExpr, info *types.Info) bool {
+	for _, arg := range c.Args {
+		if t := info.TypeOf(arg); t != nil && isRequest(t) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func isRequest(t types.Type) bool {
+	p, ok := t.(*types.Pointer)
+	if !ok {
+		return false
+	}
+	n, ok := p.Elem().(*types.Named)
+
+	return ok && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == webPkg && n.Obj().Name() == "Request"
 }
 
 func (a *analyzer) body(t types.Type, kind string) {
@@ -204,7 +253,7 @@ func (a *analyzer) result(e ast.Expr, info *types.Info, pkg *packages.Package, d
 			return
 		}
 		if fd, dpkg := a.prog.Decl(fn); fd != nil && depth < 3 {
-			a.function(fd, dpkg, depth+1)
+			a.function(fd, dpkg, depth+1, false)
 			return
 		}
 		a.note("returns %s(...), which isn't followed; its responses are unknown", fn.FullName())

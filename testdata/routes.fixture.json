@@ -122,6 +122,18 @@
     {
         "domain": "",
         "methods": [
+            "DELETE"
+        ],
+        "uri": "/api/posts/{post}/comments/{comment}",
+        "name": "posts.comments.destroy",
+        "handler": "app/handlers/api/comments.Destroy",
+        "middleware": [
+            "go.laravel.com/auth.via[app/models.User]"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [
             "GET",
             "HEAD"
         ],

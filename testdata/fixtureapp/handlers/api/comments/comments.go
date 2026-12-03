@@ -52,3 +52,27 @@ func Show(r *web.Request) *web.Response {
 
 	return web.JSON(comment)
 }
+
+// Destroy deletes a comment from the post.
+func Destroy(r *web.Request) *web.Response {
+	comment, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &comment); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// find loads the {comment} on the {post}. Real apps keep lookups like this
+// in helpers; the generator has to follow them.
+func find(r *web.Request) (models.Comment, error) {
+	post, err := model.FromRoute[models.Post](r, "post")
+	if err != nil {
+		return models.Comment{}, err
+	}
+
+	return model.Query[models.Comment]().WhereEq("post_id", post.ID).FromRoute(r, "comment")
+}
