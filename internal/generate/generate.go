@@ -29,6 +29,8 @@ type Options struct {
 	Include []string
 	// Exclude lists path globs to leave out, applied after Include.
 	Exclude []string
+	// Overrides replaces the schema of named types ("app/models.Money").
+	Overrides map[string]*spec.Schema
 	// SessionCookie names the session cookie for routes behind
 	// auth.Authenticate. Empty means "laravel_session".
 	SessionCookie string
@@ -72,6 +74,7 @@ func Build(list []routes.Route, prog *source.Program, opts Options) Result {
 		ids: map[string]int{}, tagIndex: map[string]int{},
 		responses: map[string]*spec.Response{}, schemes: map[string]*spec.SecurityScheme{},
 	}
+	b.reg.Overrides = opts.Overrides
 	if prog != nil {
 		b.guards = analyze.Guards(prog)
 		b.constraints = analyze.Constraints(prog)
@@ -122,6 +125,7 @@ func Build(list []routes.Route, prog *source.Program, opts Options) Result {
 	}
 	doc.Tags = b.tags
 	doc.Components = b.components()
+	addExamples(doc)
 
 	return Result{Doc: doc, Notes: b.notes}
 }

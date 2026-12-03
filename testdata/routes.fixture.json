@@ -122,6 +122,28 @@
     {
         "domain": "",
         "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/docs",
+        "name": "lgo-openapi.docs",
+        "handler": "github.com/Nermin314/lgo-openapi.(*Docs).page",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/docs/openapi.json",
+        "name": "lgo-openapi.document",
+        "handler": "github.com/Nermin314/lgo-openapi.(*Docs).document",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
             "POST"
         ],
         "uri": "/broadcasting/auth",

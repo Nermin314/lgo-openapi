@@ -32,9 +32,12 @@ type Registry struct {
 	prog       *source.Program
 	names      map[string]string // type string + mode → component name
 	owners     map[string]string // component name → type string
-	// Decorate, if set, adjusts each struct schema after it is built (Phase 4
-	// adds validation rules through it).
+	// Decorate, if set, adjusts each struct schema after it is built; the
+	// generator applies validation rules through it.
 	Decorate func(t *types.Named, s *spec.Schema, m Mode)
+	// Overrides replaces inference for named types, keyed by
+	// "import/path.Name", such as types with their own MarshalJSON.
+	Overrides map[string]*spec.Schema
 }
 
 // NewRegistry returns an empty registry. prog supplies doc comments and may
@@ -49,6 +52,12 @@ func (r *Registry) For(t types.Type, m Mode) *spec.Schema {
 	case *types.Pointer:
 		return Nullable(r.For(t.Elem(), m))
 	case *types.Named:
+		if pkg := t.Obj().Pkg(); pkg != nil {
+			if o, ok := r.Overrides[pkg.Path()+"."+t.Obj().Name()]; ok {
+				c := *o
+				return &c
+			}
+		}
 		if s := r.special(t, m); s != nil {
 			return s
 		}

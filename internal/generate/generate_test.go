@@ -303,10 +303,20 @@ func TestFixtureExact(t *testing.T) {
 	got, golden := fixtureDoc(t)
 	g, _ := json.MarshalIndent(got, "", "  ")
 	w, _ := json.MarshalIndent(golden, "", "  ")
-	if string(g) != string(w) {
-		if dir := os.Getenv("LGO_WRITE_GOT"); dir != "" {
-			_ = os.WriteFile(dir+"/got.json", g, 0o644)
+	// Examples decode as maps, which re-encode with sorted keys: compare
+	// both sides after the same round trip.
+	var gotRT spec.Document
+	if err := json.Unmarshal(g, &gotRT); err != nil {
+		t.Fatal(err)
+	}
+	if rt, _ := json.MarshalIndent(&gotRT, "", "  "); string(rt) != string(w) {
+		if os.Getenv("LGO_UPDATE_GOLDEN") == "1" {
+			if err := os.WriteFile("../../testdata/golden/openapi.json", append(g, '\n'), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			t.Log("updated testdata/golden/openapi.json; review the diff before committing")
+			return
 		}
-		t.Errorf("generated document differs from testdata/golden/openapi.json (set LGO_WRITE_GOT=dir to save it)")
+		t.Errorf("generated document differs from testdata/golden/openapi.json (review, then rerun with LGO_UPDATE_GOLDEN=1)")
 	}
 }

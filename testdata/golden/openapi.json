@@ -24,6 +24,436 @@
     }
   ],
   "paths": {
+    "/api/posts": {
+      "get": {
+        "operationId": "posts.index",
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Lists posts, newest first, 15 per page.",
+        "x-lgo-handler": "app/handlers/api/posts.Index",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "An invalid value is ignored.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "published"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "An invalid value is ignored.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostPaginator"
+                },
+                "example": {
+                  "current_page": 1,
+                  "data": [
+                    {
+                      "id": 1,
+                      "user_id": 1,
+                      "title": "string",
+                      "slug": "string",
+                      "body": null,
+                      "status": "string",
+                      "votes": 1,
+                      "published_at": null,
+                      "created_at": "2026-01-01T12:00:00Z",
+                      "updated_at": "2026-01-01T12:00:00Z"
+                    }
+                  ],
+                  "first_page_url": "string",
+                  "from": null,
+                  "last_page": 1,
+                  "last_page_url": "string",
+                  "links": [
+                    {
+                      "url": null,
+                      "label": "string",
+                      "page": null,
+                      "active": true
+                    }
+                  ],
+                  "next_page_url": null,
+                  "path": "string",
+                  "per_page": 1,
+                  "prev_page_url": null,
+                  "to": null,
+                  "total": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "posts.store",
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Creates a post owned by the authenticated user.",
+        "x-lgo-handler": "app/handlers/api/posts.Store",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPost"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Post"
+                },
+                "example": {
+                  "id": 1,
+                  "user_id": 1,
+                  "title": "string",
+                  "slug": "string",
+                  "body": null,
+                  "status": "string",
+                  "votes": 1,
+                  "published_at": null,
+                  "created_at": "2026-01-01T12:00:00Z",
+                  "updated_at": "2026-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/posts/{post}": {
+      "get": {
+        "operationId": "posts.show",
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Returns one post with its comments.",
+        "x-lgo-handler": "app/handlers/api/posts.Show",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "description": "Post `slug` (route `{post:slug}`).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Post"
+                },
+                "example": {
+                  "id": 1,
+                  "user_id": 1,
+                  "title": "string",
+                  "slug": "string",
+                  "body": null,
+                  "status": "string",
+                  "votes": 1,
+                  "published_at": null,
+                  "created_at": "2026-01-01T12:00:00Z",
+                  "updated_at": "2026-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "posts.update",
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Changes the fields the request sends.",
+        "x-lgo-handler": "app/handlers/api/posts.Update",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "description": "Post ID (route model binding → `models.Post`).",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditPost"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Post"
+                },
+                "example": {
+                  "id": 1,
+                  "user_id": 1,
+                  "title": "string",
+                  "slug": "string",
+                  "body": null,
+                  "status": "string",
+                  "votes": 1,
+                  "published_at": null,
+                  "created_at": "2026-01-01T12:00:00Z",
+                  "updated_at": "2026-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "posts.destroy",
+        "tags": [
+          "Posts"
+        ],
+        "summary": "Deletes a post.",
+        "x-lgo-handler": "app/handlers/api/posts.Destroy",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "description": "Post ID (route model binding → `models.Post`).",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/posts/{post}/comments": {
+      "post": {
+        "operationId": "posts.comments.store",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "Adds a comment to the post.",
+        "x-lgo-handler": "app/handlers/api/comments.Store",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "description": "Post ID (route model binding → `models.Post`).",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewComment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                },
+                "example": {
+                  "id": 1,
+                  "post_id": 1,
+                  "user_id": 1,
+                  "body": "string",
+                  "created_at": "2026-01-01T12:00:00Z",
+                  "updated_at": "2026-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/posts/{post}/comments/{comment}": {
+      "get": {
+        "operationId": "posts.comments.show",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "Returns one comment on the post.",
+        "x-lgo-handler": "app/handlers/api/comments.Show",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "description": "Post ID (route model binding → `models.Post`).",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "comment",
+            "in": "path",
+            "required": true,
+            "description": "Comment ID (route model binding → `models.Comment`).",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                },
+                "example": {
+                  "id": 1,
+                  "post_id": 1,
+                  "user_id": 1,
+                  "body": "string",
+                  "created_at": "2026-01-01T12:00:00Z",
+                  "updated_at": "2026-01-01T12:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/api/version": {
       "get": {
         "operationId": "version",
@@ -47,352 +477,12 @@
                   "required": [
                     "laravel"
                   ]
+                },
+                "example": {
+                  "laravel": "string"
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/posts": {
-      "get": {
-        "operationId": "posts.index",
-        "tags": [
-          "Posts"
-        ],
-        "summary": "Lists posts, newest first, 15 per page.",
-        "x-lgo-handler": "app/handlers/api/posts.Index",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PostPaginator"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "draft",
-                "published"
-              ]
-            },
-            "description": "An invalid value is ignored."
-          },
-          {
-            "name": "search",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            },
-            "description": "An invalid value is ignored."
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            }
-          }
-        ]
-      },
-      "post": {
-        "operationId": "posts.store",
-        "tags": [
-          "Posts"
-        ],
-        "summary": "Creates a post owned by the authenticated user.",
-        "x-lgo-handler": "app/handlers/api/posts.Store",
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Post"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewPost"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/posts/{post}": {
-      "get": {
-        "operationId": "posts.show",
-        "tags": [
-          "Posts"
-        ],
-        "summary": "Returns one post with its comments.",
-        "x-lgo-handler": "app/handlers/api/posts.Show",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Post"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        },
-        "parameters": [
-          {
-            "name": "post",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Post `slug` (route `{post:slug}`)."
-          }
-        ]
-      },
-      "patch": {
-        "operationId": "posts.update",
-        "tags": [
-          "Posts"
-        ],
-        "summary": "Changes the fields the request sends.",
-        "x-lgo-handler": "app/handlers/api/posts.Update",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Post"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "post",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "Post ID (route model binding → `models.Post`)."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EditPost"
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "posts.destroy",
-        "tags": [
-          "Posts"
-        ],
-        "summary": "Deletes a post.",
-        "x-lgo-handler": "app/handlers/api/posts.Destroy",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "post",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "Post ID (route model binding → `models.Post`)."
-          }
-        ]
-      }
-    },
-    "/api/posts/{post}/comments": {
-      "post": {
-        "operationId": "posts.comments.store",
-        "tags": [
-          "Comments"
-        ],
-        "summary": "Adds a comment to the post.",
-        "x-lgo-handler": "app/handlers/api/comments.Store",
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Comment"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationError"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "post",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "Post ID (route model binding → `models.Post`)."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewComment"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/posts/{post}/comments/{comment}": {
-      "get": {
-        "operationId": "posts.comments.show",
-        "tags": [
-          "Comments"
-        ],
-        "summary": "Returns one comment on the post.",
-        "x-lgo-handler": "app/handlers/api/comments.Show",
-        "parameters": [
-          {
-            "name": "post",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "Post ID (route model binding → `models.Post`)."
-          },
-          {
-            "name": "comment",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            },
-            "description": "Comment ID (route model binding → `models.Comment`)."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Comment"
-                }
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -400,46 +490,9 @@
   },
   "components": {
     "schemas": {
-      "User": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "email_verified_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "email",
-          "email_verified_at",
-          "created_at",
-          "updated_at"
-        ]
-      },
       "Comment": {
         "type": "object",
+        "description": "Comment is a reader's reply to a post.",
         "properties": {
           "id": {
             "type": "integer",
@@ -472,11 +525,128 @@
           "body",
           "created_at",
           "updated_at"
-        ],
-        "description": "Comment is a reader's reply to a post."
+        ]
+      },
+      "EditPost": {
+        "type": "object",
+        "description": "EditPost is the body for changing a post; omitted fields stay as they are.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Optional. If sent, must not be empty.",
+            "minLength": 3,
+            "maxLength": 255
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional. `null` clears it.",
+            "maxLength": 10000
+          },
+          "status": {
+            "type": "string",
+            "description": "Optional. If sent, must not be empty.",
+            "enum": [
+              "draft",
+              "published"
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "NewComment": {
+        "type": "object",
+        "description": "NewComment is the body for adding a comment.",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "NewPost": {
+        "type": "object",
+        "description": "NewPost is the body for creating a post.",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 255
+          },
+          "slug": {
+            "type": "string",
+            "description": "Must be unique in `posts.slug`.",
+            "maxLength": 255
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 10000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "slug",
+          "status"
+        ]
+      },
+      "PageLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "url",
+          "label",
+          "page",
+          "active"
+        ]
       },
       "Post": {
         "type": "object",
+        "description": "Post is a blog post written by a user.",
         "properties": {
           "id": {
             "type": "integer",
@@ -526,10 +696,10 @@
           },
           "comments": {
             "type": "array",
+            "description": "Present only when eager-loaded (`has_many`).",
             "items": {
               "$ref": "#/components/schemas/Comment"
-            },
-            "description": "Present only when eager-loaded (`has_many`)."
+            }
           }
         },
         "required": [
@@ -543,117 +713,11 @@
           "published_at",
           "created_at",
           "updated_at"
-        ],
-        "description": "Post is a blog post written by a user."
-      },
-      "NewPost": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "minLength": 3,
-            "maxLength": 255
-          },
-          "slug": {
-            "type": "string",
-            "maxLength": 255,
-            "description": "Must be unique in `posts.slug`."
-          },
-          "body": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 10000
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "draft",
-              "published"
-            ]
-          }
-        },
-        "required": [
-          "title",
-          "slug",
-          "status"
-        ],
-        "description": "NewPost is the body for creating a post."
-      },
-      "EditPost": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "minLength": 3,
-            "maxLength": 255,
-            "description": "Optional. If sent, must not be empty."
-          },
-          "body": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 10000,
-            "description": "Optional. `null` clears it."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "draft",
-              "published"
-            ],
-            "description": "Optional. If sent, must not be empty."
-          }
-        },
-        "description": "EditPost is the body for changing a post; omitted fields stay as they are."
-      },
-      "NewComment": {
-        "type": "object",
-        "properties": {
-          "body": {
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 2000
-          }
-        },
-        "required": [
-          "body"
-        ],
-        "description": "NewComment is the body for adding a comment."
-      },
-      "PageLink": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "label": {
-            "type": "string"
-          },
-          "page": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "active": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "url",
-          "label",
-          "page",
-          "active"
         ]
       },
       "PostPaginator": {
         "type": "object",
+        "description": "A page of `Post` results (`pagination.Paginator`).",
         "properties": {
           "current_page": {
             "type": "integer"
@@ -727,18 +791,44 @@
           "prev_page_url",
           "to",
           "total"
-        ],
-        "description": "A page of `Post` results (`pagination.Paginator`)."
+        ]
       },
-      "Error": {
+      "User": {
         "type": "object",
         "properties": {
-          "message": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
             "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
-          "message"
+          "id",
+          "name",
+          "email",
+          "email_verified_at",
+          "created_at",
+          "updated_at"
         ]
       },
       "ValidationError": {
@@ -760,11 +850,11 @@
             },
             "examples": [
               {
-                "title": [
-                  "The title field must be between 3 and 255 characters."
-                ],
                 "slug": [
                   "The slug field is required."
+                ],
+                "title": [
+                  "The title field must be between 3 and 255 characters."
                 ]
               }
             ]
@@ -777,16 +867,6 @@
       }
     },
     "responses": {
-      "ValidationError": {
-        "description": "The input failed validation.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ValidationError"
-            }
-          }
-        }
-      },
       "BadRequest": {
         "description": "Malformed JSON, or a required query parameter failed validation.",
         "content": {
@@ -796,19 +876,6 @@
             },
             "example": {
               "message": "The request body is not valid JSON."
-            }
-          }
-        }
-      },
-      "Unauthenticated": {
-        "description": "Missing or invalid credentials.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            },
-            "example": {
-              "message": "Unauthenticated."
             }
           }
         }
@@ -832,6 +899,29 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "Missing or invalid credentials.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Unauthenticated."
+            }
+          }
+        }
+      },
+      "ValidationError": {
+        "description": "The input failed validation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationError"
             }
           }
         }

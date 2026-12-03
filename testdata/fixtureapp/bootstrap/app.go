@@ -9,10 +9,13 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	openapi "github.com/Nermin314/lgo-openapi"
+
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/docs"
 	"app/jobs"
 	"app/listeners"
 	"app/models"
@@ -23,6 +26,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Packages: []laravel.Package{openapi.New(openapi.Options{Spec: docs.OpenAPI})},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
