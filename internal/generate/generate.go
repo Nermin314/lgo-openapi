@@ -7,7 +7,6 @@ import (
 	"go/types"
 	"path"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/Nermin314/lgo-openapi/internal/analyze"
@@ -349,14 +348,4 @@ func globMatch(glob, s string) bool {
 	ok, _ := regexp.MatchString(re, s)
 
 	return ok
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	return keys
 }

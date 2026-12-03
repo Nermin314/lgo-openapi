@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Vet
+        run: go vet ./...
+      - name: Staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+      - name: Test
+        run: go test -race ./...
+      - name: Golden document is up to date
+        run: >
+          go run ./cmd/lgo-openapi check
+          -app testdata/fixtureapp -title "Fixture API" -server http://localhost:8000
+          -out testdata/golden/openapi.json
+
+  latest-framework:
+    # Laravel Go is 0.x: catch breaking changes early without failing the build.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go get go.laravel.com@latest && (cd testdata/fixtureapp && go get go.laravel.com@latest) && go test ./...
