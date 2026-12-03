@@ -278,7 +278,7 @@ func fixtureDoc(t *testing.T) (*spec.Document, *spec.Document) {
 		t.Fatal(err)
 	}
 
-	return Build(list, prog, Options{Title: "Fixture API"}).Doc, &golden
+	return Build(list, prog, Options{Title: "Fixture API", Servers: []string{"http://localhost:8000"}}).Doc, &golden
 }
 
 func canon(s *spec.Schema) string {
@@ -295,4 +295,18 @@ func shape(s *spec.Schema) string {
 	}
 
 	return strings.Join(parts, " ")
+}
+
+// TestFixtureExact is the end goal: the generated document equals the
+// hand-written target byte for byte (after canonical encoding).
+func TestFixtureExact(t *testing.T) {
+	got, golden := fixtureDoc(t)
+	g, _ := json.MarshalIndent(got, "", "  ")
+	w, _ := json.MarshalIndent(golden, "", "  ")
+	if string(g) != string(w) {
+		if dir := os.Getenv("LGO_WRITE_GOT"); dir != "" {
+			_ = os.WriteFile(dir+"/got.json", g, 0o644)
+		}
+		t.Errorf("generated document differs from testdata/golden/openapi.json (set LGO_WRITE_GOT=dir to save it)")
+	}
 }

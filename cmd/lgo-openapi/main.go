@@ -44,6 +44,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	var opts generate.Options
 	fs.StringVar(&opts.Title, "title", "API", "the document's title")
 	fs.StringVar(&opts.Version, "version", "0.1.0", "the API's version")
+	fs.StringVar(&opts.Description, "description", "", "the document's description (Markdown); default credits lgo-openapi")
 	var servers, include, exclude list
 	fs.Var(&servers, "server", "a server `URL` (repeatable)")
 	fs.Var(&include, "include", "document paths matching this `glob` (repeatable; default /api/*)")

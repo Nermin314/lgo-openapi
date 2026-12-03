@@ -11,6 +11,7 @@ import (
 
 	"github.com/Nermin314/lgo-openapi/internal/analyze"
 	"github.com/Nermin314/lgo-openapi/internal/routes"
+	"github.com/Nermin314/lgo-openapi/internal/rules"
 	"github.com/Nermin314/lgo-openapi/internal/schema"
 	"github.com/Nermin314/lgo-openapi/internal/spec"
 )
@@ -75,11 +76,24 @@ func applyConstraint(s *spec.Schema, c analyze.Constraint) {
 	}
 }
 
-// queryParams lists the query string struct's fields and the page parameter.
-func (b *builder) queryParams(h *analyze.Handler) []spec.Parameter {
+// queryParams lists the query string struct's fields, constrained by its
+// Rules(), and the page parameter. It reports whether any field is required,
+// which makes a failed check a 400.
+func (b *builder) queryParams(h *analyze.Handler) ([]spec.Parameter, bool) {
 	var out []spec.Parameter
+	anyRequired := false
 	seen := map[string]bool{}
 	if st, ok := structOf(h.Query); ok {
+		byGo := map[string][]rules.Rule{}
+		if n, ok := deref(h.Query).(*types.Named); ok && b.prog != nil {
+			fields, notes := rules.Parse(b.prog, n)
+			for _, f := range fields {
+				byGo[f.GoName] = f.Rules
+			}
+			for _, n := range notes {
+				b.note("%s", n)
+			}
+		}
 		for i := range st.NumFields() {
 			f := st.Field(i)
 			name, skip := jsonName(f, st.Tag(i))
@@ -87,7 +101,19 @@ func (b *builder) queryParams(h *analyze.Handler) []spec.Parameter {
 				continue
 			}
 			seen[name] = true
-			out = append(out, spec.Parameter{Name: name, In: "query", Schema: b.reg.For(f.Type(), schema.Input)})
+			p := spec.Parameter{Name: name, In: "query", Schema: b.reg.For(f.Type(), schema.Input)}
+			if rs := byGo[f.Name()]; len(rs) > 0 {
+				c := *p.Schema
+				res := rules.Apply(b.prog, &c, rs, name)
+				p.Schema = &c
+				if res.Required {
+					p.Required, anyRequired = true, true
+				} else {
+					res.Notes = append(res.Notes, "An invalid value is ignored.")
+				}
+				p.Description = strings.Join(res.Notes, " ")
+			}
+			out = append(out, p)
 		}
 	}
 	if h.PageParam != "" && !seen[h.PageParam] {
@@ -95,7 +121,7 @@ func (b *builder) queryParams(h *analyze.Handler) []spec.Parameter {
 		out = append(out, spec.Parameter{Name: h.PageParam, In: "query", Schema: &spec.Schema{Type: spec.Types{"integer"}, Minimum: &one, Default: 1}})
 	}
 
-	return out
+	return out, anyRequired
 }
 
 // security maps a route's auth middleware to security requirements.

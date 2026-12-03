@@ -148,6 +148,8 @@ type Schema struct {
 	MinItems             *int      `json:"minItems,omitempty"`
 	MaxItems             *int      `json:"maxItems,omitempty"`
 	Not                  *Schema   `json:"not,omitempty"`
+	MultipleOf           *float64  `json:"multipleOf,omitempty"`
+	UniqueItems          bool      `json:"uniqueItems,omitempty"`
 	Properties           *Props    `json:"properties,omitempty"`
 	Required             []string  `json:"required,omitempty"`
 }

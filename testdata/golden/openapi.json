@@ -12,16 +12,15 @@
   ],
   "tags": [
     {
-      "name": "General",
-      "description": ""
+      "name": "General"
     },
     {
       "name": "Posts",
-      "description": "Package `app/handlers/api/posts` \u2014 the JSON API for blog posts."
+      "description": "Package `app/handlers/api/posts` — the JSON API for blog posts."
     },
     {
       "name": "Comments",
-      "description": "Package `app/handlers/api/comments` \u2014 the JSON API for comments on posts."
+      "description": "Package `app/handlers/api/comments` — the JSON API for comments on posts."
     }
   ],
   "paths": {
@@ -86,7 +85,7 @@
                 "published"
               ]
             },
-            "description": "An invalid value is ignored (falls back to no filter)."
+            "description": "An invalid value is ignored."
           },
           {
             "name": "search",
@@ -94,7 +93,8 @@
             "schema": {
               "type": "string",
               "maxLength": 100
-            }
+            },
+            "description": "An invalid value is ignored."
           },
           {
             "name": "page",
@@ -235,7 +235,7 @@
               "type": "integer",
               "format": "int64"
             },
-            "description": "Post ID (route model binding \u2192 `models.Post`)."
+            "description": "Post ID (route model binding → `models.Post`)."
           }
         ],
         "requestBody": {
@@ -284,7 +284,7 @@
               "type": "integer",
               "format": "int64"
             },
-            "description": "Post ID (route model binding \u2192 `models.Post`)."
+            "description": "Post ID (route model binding → `models.Post`)."
           }
         ]
       }
@@ -335,7 +335,7 @@
               "type": "integer",
               "format": "int64"
             },
-            "description": "Post ID (route model binding \u2192 `models.Post`)."
+            "description": "Post ID (route model binding → `models.Post`)."
           }
         ],
         "requestBody": {
@@ -367,7 +367,7 @@
               "type": "integer",
               "format": "int64"
             },
-            "description": "Post ID (route model binding \u2192 `models.Post`)."
+            "description": "Post ID (route model binding → `models.Post`)."
           },
           {
             "name": "comment",
@@ -377,7 +377,7 @@
               "type": "integer",
               "format": "int64"
             },
-            "description": "Comment ID (route model binding \u2192 `models.Comment`)."
+            "description": "Comment ID (route model binding → `models.Comment`)."
           }
         ],
         "responses": {
