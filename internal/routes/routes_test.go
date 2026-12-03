@@ -37,6 +37,9 @@ func TestLoadMatchesSnapshot(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the fixture app")
 	}
+	// The fixture's .env is gitignored; without it APP_ENV defaults to
+	// production, where the /docs routes are (rightly) not registered.
+	t.Setenv("APP_ENV", "local")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	live, err := Load(ctx, "../../testdata/fixtureapp")
