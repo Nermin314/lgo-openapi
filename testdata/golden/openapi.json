@@ -21,6 +21,10 @@
     {
       "name": "Comments",
       "description": "Package `app/handlers/api/comments` — the JSON API for comments on posts."
+    },
+    {
+      "name": "Reports",
+      "description": "Package `app/handlers/api/reports` — an asynchronous API: start a report of a post's comments, then poll it by number."
     }
   ],
   "paths": {
@@ -500,6 +504,107 @@
         ]
       }
     },
+    "/api/posts/{post}/reports": {
+      "post": {
+        "operationId": "posts.reports.store",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Starts a report of the post's comments.",
+        "x-lgo-handler": "app/handlers/api/reports.Store",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "description": "Post ID (route model binding → `models.Post`).",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "Where the created or accepted resource can be found.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                },
+                "example": {
+                  "number": 1,
+                  "status": "string",
+                  "comments": 1
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/posts/{post}/reports/{report}": {
+      "get": {
+        "operationId": "posts.reports.show",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Returns one report of the post.",
+        "x-lgo-handler": "app/handlers/api/reports.Show",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "description": "Post ID (route model binding → `models.Post`).",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "report",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                },
+                "example": {
+                  "number": 1,
+                  "status": "string",
+                  "comments": 1
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/api/version": {
       "get": {
         "operationId": "version",
@@ -837,6 +942,28 @@
           "prev_page_url",
           "to",
           "total"
+        ]
+      },
+      "Report": {
+        "type": "object",
+        "description": "Report is a summary of a post's comments.",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "number",
+          "status",
+          "comments"
         ]
       },
       "User": {

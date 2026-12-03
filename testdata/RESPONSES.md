@@ -49,3 +49,13 @@ POST /api/posts with `{"title":"x","status":"nope","body":null}` → 422
 ```json
 {"message":"The title field must be between 3 and 255 characters. (and 2 more errors)","errors":{"title":["The title field must be between 3 and 255 characters."],"slug":["The slug field is required."],"status":["The selected status is invalid."]}}
 ```
+
+POST /api/posts/2/reports → 202, with `Location: /api/posts/2/reports/1`
+```json
+{"number":1,"status":"pending","comments":0}
+```
+
+GET /api/posts/2/reports/1 → 200 (`{report}` is read with `r.PathInt`; `/reports/abc` → 404)
+```json
+{"number":1,"status":"ready","comments":0}
+```

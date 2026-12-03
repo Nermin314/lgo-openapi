@@ -76,6 +76,27 @@
         "methods": [
             "POST"
         ],
+        "uri": "/api/posts/{post}/reports",
+        "name": "posts.reports.store",
+        "handler": "app/handlers/api/reports.Store",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/api/posts/{post}/reports/{report}",
+        "name": "posts.reports.show",
+        "handler": "app/handlers/api/reports.Show",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
+            "POST"
+        ],
         "uri": "/api/posts",
         "name": "posts.store",
         "handler": "app/handlers/api/posts.Store",

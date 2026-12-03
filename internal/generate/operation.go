@@ -5,6 +5,7 @@ import (
 	"go/types"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -16,12 +17,15 @@ import (
 	"github.com/Nermin314/lgo-openapi/internal/spec"
 )
 
-// pathParams types the URI's parameters from route model bindings and
-// .Where constraints.
+// pathParams types the URI's parameters from route model bindings, r.PathInt
+// reads and .Where constraints.
 func (b *builder) pathParams(params []spec.Parameter, uri, handler string, h *analyze.Handler) []spec.Parameter {
 	out := make([]spec.Parameter, 0, len(params))
 	for _, p := range params {
 		p.Schema = &spec.Schema{Type: spec.Types{"string"}}
+		if h != nil && slices.Contains(h.IntParams, p.Name) {
+			p.Schema = &spec.Schema{Type: spec.Types{"integer"}, Format: "int64"}
+		}
 		if h != nil {
 			for _, bnd := range h.Bindings {
 				if bnd.Param != p.Name {
@@ -200,6 +204,12 @@ func (b *builder) operationResponses(h *analyze.Handler, secured bool, where str
 			continue
 		}
 		resp := &spec.Response{Description: http.StatusText(r.Status)}
+		for _, name := range r.Headers {
+			if resp.Headers == nil {
+				resp.Headers = map[string]spec.Header{}
+			}
+			resp.Headers[name] = spec.Header{Description: headerDescriptions[name], Schema: &spec.Schema{Type: spec.Types{"string"}}}
+		}
 		switch {
 		case len(r.Fields) > 0:
 			obj := &spec.Schema{Type: spec.Types{"object"}, Properties: &spec.Props{}}
@@ -238,6 +248,14 @@ func (b *builder) operationResponses(h *analyze.Handler, secured bool, where str
 	}
 
 	return out
+}
+
+// headerDescriptions explain well-known response headers.
+var headerDescriptions = map[string]string{
+	"Location":      "Where the created or accepted resource can be found.",
+	"Retry-After":   "How long to wait before trying again.",
+	"Cache-Control": "How the response may be cached.",
+	"Etag":          "A version identifier for the response.",
 }
 
 // sharedResponses are the framework's error responses, registered once under

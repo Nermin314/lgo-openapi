@@ -22,7 +22,7 @@ func TestGenerateWritesDocument(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run: %v\n%s", err, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "5 paths, 9 operations") {
+	if !strings.Contains(stderr.String(), "7 paths, 11 operations") {
 		t.Errorf("summary line = %q", stderr.String())
 	}
 	raw, err := os.ReadFile(out)

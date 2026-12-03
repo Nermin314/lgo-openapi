@@ -114,3 +114,17 @@ func TestAnalyzeFollowsRequestHelpers(t *testing.T) {
 		t.Errorf("responses = %+v (the helper's return values aren't responses)", h.Responses)
 	}
 }
+
+func TestAnalyzePathIntTypesTheParameter(t *testing.T) {
+	h := analyzeHandler(t, "app/handlers/api/reports.Show")
+	if !slices.Contains(h.IntParams, "report") {
+		t.Errorf("int params = %v, want report (read with r.PathInt)", h.IntParams)
+	}
+}
+
+func TestAnalyzeResponseHeaders(t *testing.T) {
+	h := analyzeHandler(t, "app/handlers/api/reports.Store")
+	if len(h.Responses) != 1 || h.Responses[0].Status != 202 || !slices.Equal(h.Responses[0].Headers, []string{"Location"}) {
+		t.Errorf("responses = %+v, want one 202 with a Location header", h.Responses)
+	}
+}

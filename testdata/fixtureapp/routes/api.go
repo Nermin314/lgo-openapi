@@ -9,6 +9,7 @@ import (
 
 	"app/handlers/api/comments"
 	"app/handlers/api/posts"
+	"app/handlers/api/reports"
 	"app/handlers/apitokens"
 )
 
@@ -18,6 +19,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/posts", posts.Index).Name("posts.index")
 	route.Get("/posts/{post:slug}", posts.Show).Name("posts.show")
 	route.Get("/posts/{post}/comments/{comment}", comments.Show).Name("posts.comments.show").Where("comment", routing.Number)
+	route.Post("/posts/{post}/reports", reports.Store).Name("posts.reports.store")
+	route.Get("/posts/{post}/reports/{report}", reports.Show).Name("posts.reports.show")
 
 	route.Middleware(auth.Via(apitokens.User)).Group(func(route *routing.Router) {
 		route.Post("/posts", posts.Store).Name("posts.store")

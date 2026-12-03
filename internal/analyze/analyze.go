@@ -9,6 +9,7 @@ import (
 	"go/constant"
 	"go/types"
 	"net/http"
+	"slices"
 
 	"golang.org/x/tools/go/packages"
 
@@ -37,6 +38,7 @@ type Handler struct {
 	Bindings   []Binding
 	Responses  []Response // successes and errors the body itself returns
 	PageParam  string     // query parameter read by r.Page / r.PageNamed
+	IntParams  []string   // path parameters read with r.PathInt
 	Authorizes bool       // calls auth.Authorize: 403
 	Inertia    bool       // renders an Inertia page: not an API operation
 	Notes      []string
@@ -61,6 +63,7 @@ type Response struct {
 	Fields      []Field    // keys of a map literal body, such as map[string]string{"a": x}
 	ContentType string     // "" means application/json when Type is set
 	Error       bool       // framework error body {message}
+	Headers     []string   // headers set with res.WithHeader, such as Location
 }
 
 // Analyze reads fd, declared in pkg.
@@ -144,6 +147,10 @@ func (a *analyzer) call(c *ast.CallExpr, info *types.Info) {
 			a.h.PageParam = "page"
 		case "PageNamed":
 			a.h.PageParam = stringConst(info, c.Args[0])
+		case "PathInt":
+			if p := stringConst(info, arg(c, 0)); p != "" && !slices.Contains(a.h.IntParams, p) {
+				a.h.IntParams = append(a.h.IntParams, p)
+			}
 		}
 	case path == modelPkg && name == "FromRoute" && recv == "":
 		a.bind(stringConst(info, arg(c, 1)), firstArg(targs))
@@ -239,9 +246,18 @@ func (a *analyzer) result(e ast.Expr, info *types.Info, pkg *packages.Package, d
 		}
 		before := len(a.h.Responses)
 		a.result(sel.X, info, pkg, depth)
-		if name == "WithStatus" && len(a.h.Responses) > before {
+		if len(a.h.Responses) == before {
+			return
+		}
+		last := &a.h.Responses[len(a.h.Responses)-1]
+		switch name {
+		case "WithStatus":
 			if code, ok := intConst(info, arg(c, 0)); ok {
-				a.h.Responses[len(a.h.Responses)-1].Status = code
+				last.Status = code
+			}
+		case "WithHeader":
+			if h := http.CanonicalHeaderKey(stringConst(info, arg(c, 0))); h != "" && !slices.Contains(last.Headers, h) {
+				last.Headers = append(last.Headers, h)
 			}
 		}
 	case path == webPkg && recv == "":
