@@ -11,11 +11,9 @@ import (
 
 	"github.com/Nermin314/lgo-openapi/internal/analyze"
 	"github.com/Nermin314/lgo-openapi/internal/routes"
+	"github.com/Nermin314/lgo-openapi/internal/schema"
 	"github.com/Nermin314/lgo-openapi/internal/spec"
 )
-
-// ulidPattern matches a ULID in Crockford base32.
-const ulidPattern = "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
 
 // pathParams types the URI's parameters from route model bindings and
 // .Where constraints.
@@ -34,7 +32,7 @@ func (b *builder) pathParams(params []spec.Parameter, uri, handler string, h *an
 					column = "id"
 				}
 				if ft := fieldByColumn(bnd.Model, column); ft != nil {
-					p.Schema = b.reg.For(ft)
+					p.Schema = b.reg.For(deref(ft), schema.Output)
 				}
 				if !explicit {
 					p.Description = fmt.Sprintf("%s ID (route model binding → `%s`).", upperFirst(p.Name), shortType(bnd.Model))
@@ -63,7 +61,7 @@ func applyConstraint(s *spec.Schema, c analyze.Constraint) {
 	case "UUID":
 		s.Type, s.Format = spec.Types{"string"}, "uuid"
 	case "ULID":
-		s.Type, s.Pattern = spec.Types{"string"}, ulidPattern
+		s.Type, s.Pattern = spec.Types{"string"}, schema.ULIDPattern
 	case "Alpha":
 		s.Pattern = "^[A-Za-z]+$"
 	case "AlphaNumeric":
@@ -89,7 +87,7 @@ func (b *builder) queryParams(h *analyze.Handler) []spec.Parameter {
 				continue
 			}
 			seen[name] = true
-			out = append(out, spec.Parameter{Name: name, In: "query", Schema: b.reg.For(f.Type())})
+			out = append(out, spec.Parameter{Name: name, In: "query", Schema: b.reg.For(f.Type(), schema.Input)})
 		}
 	}
 	if h.PageParam != "" && !seen[h.PageParam] {
@@ -177,8 +175,15 @@ func (b *builder) operationResponses(h *analyze.Handler, secured bool, where str
 		}
 		resp := &spec.Response{Description: http.StatusText(r.Status)}
 		switch {
+		case len(r.Fields) > 0:
+			obj := &spec.Schema{Type: spec.Types{"object"}, Properties: &spec.Props{}}
+			for _, f := range r.Fields {
+				obj.Properties.Set(f.Name, b.reg.For(f.Type, schema.Output))
+				obj.Required = append(obj.Required, f.Name)
+			}
+			resp.Content = map[string]spec.MediaType{"application/json": {Schema: obj}}
 		case r.Type != nil:
-			resp.Content = map[string]spec.MediaType{"application/json": {Schema: b.reg.For(r.Type)}}
+			resp.Content = map[string]spec.MediaType{"application/json": {Schema: b.reg.For(deref(r.Type), schema.Output)}}
 		case r.ContentType != "":
 			resp.Content = map[string]spec.MediaType{r.ContentType: {Schema: &spec.Schema{Type: spec.Types{"string"}}}}
 		}
@@ -253,19 +258,19 @@ func (b *builder) errorSchemas() {
 	str := spec.Types{"string"}
 	b.reg.Components["Error"] = &spec.Schema{
 		Type:       spec.Types{"object"},
-		Properties: map[string]*spec.Schema{"message": {Type: str}},
+		Properties: spec.NewProps("message", &spec.Schema{Type: str}),
 		Required:   []string{"message"},
 	}
 	b.reg.Components["ValidationError"] = &spec.Schema{
 		Type: spec.Types{"object"},
-		Properties: map[string]*spec.Schema{
-			"message": {Type: str, Examples: []any{"The title field must be between 3 and 255 characters. (and 2 more errors)"}},
-			"errors": {
+		Properties: spec.NewProps(
+			"message", &spec.Schema{Type: str, Examples: []any{"The title field must be between 3 and 255 characters. (and 2 more errors)"}},
+			"errors", &spec.Schema{
 				Type:                 spec.Types{"object"},
 				AdditionalProperties: &spec.Schema{Type: spec.Types{"array"}, Items: &spec.Schema{Type: str}},
 				Examples:             []any{map[string][]string{"title": {"The title field must be between 3 and 255 characters."}, "slug": {"The slug field is required."}}},
 			},
-		},
+		),
 		Required: []string{"message", "errors"},
 	}
 }
@@ -291,6 +296,14 @@ func fieldByColumn(t types.Type, column string) types.Type {
 	}
 
 	return nil
+}
+
+func deref(t types.Type) types.Type {
+	if p, ok := t.(*types.Pointer); ok {
+		return p.Elem()
+	}
+
+	return t
 }
 
 func structOf(t types.Type) (*types.Struct, bool) {

@@ -218,3 +218,81 @@ func refOrJSON(s *spec.Schema) string {
 
 	return "inline:" + strings.Join(s.Type, "|")
 }
+
+// TestFixtureSchemas compares component schemas with the golden spec.
+// Response-side schemas must match exactly; request bodies are compared on
+// property names and types here, and on their constraints in the Phase 4
+// rules test.
+func TestFixtureSchemas(t *testing.T) {
+	got, golden := fixtureDoc(t)
+	inputs := map[string]bool{"NewPost": true, "EditPost": true, "NewComment": true}
+	for name, want := range golden.Components.Schemas {
+		g := got.Components.Schemas[name]
+		if g == nil {
+			t.Errorf("schema %s missing", name)
+			continue
+		}
+		if inputs[name] {
+			if gs, ws := shape(g), shape(want); gs != ws {
+				t.Errorf("schema %s shape\n got: %s\nwant: %s", name, gs, ws)
+			}
+			continue
+		}
+		if gj, wj := canon(g), canon(want); gj != wj {
+			t.Errorf("schema %s\n got: %s\nwant: %s", name, gj, wj)
+		}
+	}
+	for name := range got.Components.Schemas {
+		if golden.Components.Schemas[name] == nil {
+			t.Errorf("schema %s not in golden", name)
+		}
+	}
+	v := got.Paths["/api/version"].Get.Responses["200"].Content["application/json"].Schema
+	w := golden.Paths["/api/version"].Get.Responses["200"].Content["application/json"].Schema
+	if canon(v) != canon(w) {
+		t.Errorf("map literal response\n got: %s\nwant: %s", canon(v), canon(w))
+	}
+}
+
+func fixtureDoc(t *testing.T) (*spec.Document, *spec.Document) {
+	t.Helper()
+	f, err := os.Open("../../testdata/routes.fixture.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	list, err := routes.Parse(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog, err := source.Load("../../testdata/fixtureapp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden spec.Document
+	raw, err := os.ReadFile("../../testdata/golden/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+
+	return Build(list, prog, Options{Title: "Fixture API"}).Doc, &golden
+}
+
+func canon(s *spec.Schema) string {
+	b, _ := json.Marshal(s)
+
+	return string(b)
+}
+
+// shape prints a schema's property names and types, in order.
+func shape(s *spec.Schema) string {
+	var parts []string
+	for _, k := range s.Properties.Keys() {
+		parts = append(parts, k+":"+strings.Join(s.Properties.Get(k).Type, "|"))
+	}
+
+	return strings.Join(parts, " ")
+}

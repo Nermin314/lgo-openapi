@@ -436,8 +436,7 @@
           "email_verified_at",
           "created_at",
           "updated_at"
-        ],
-        "description": "models.User"
+        ]
       },
       "Comment": {
         "type": "object",
@@ -729,7 +728,7 @@
           "to",
           "total"
         ],
-        "description": "pagination.Paginator[models.Post]"
+        "description": "A page of `Post` results (`pagination.Paginator`)."
       },
       "Error": {
         "type": "object",

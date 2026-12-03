@@ -164,3 +164,52 @@ func recvName(fd *ast.FuncDecl) string {
 
 	return ""
 }
+
+// TypeDocs returns a type's doc comment and its struct fields' doc comments
+// (keyed by Go field name), or empty values for types outside the
+// application.
+func (p *Program) TypeDocs(tn *types.TypeName) (string, map[string]string) {
+	if tn == nil || tn.Pkg() == nil {
+		return "", nil
+	}
+	pkg := p.pkgs[tn.Pkg().Path()]
+	if pkg == nil {
+		return "", nil
+	}
+	for _, file := range pkg.Syntax {
+		for _, decl := range file.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok || ts.Name.Pos() != tn.Pos() {
+					continue
+				}
+				doc := ts.Doc
+				if doc == nil && len(gd.Specs) == 1 {
+					doc = gd.Doc
+				}
+				fields := map[string]string{}
+				if st, ok := ts.Type.(*ast.StructType); ok {
+					for _, f := range st.Fields.List {
+						text := f.Doc.Text()
+						if text == "" {
+							text = f.Comment.Text()
+						}
+						for _, n := range f.Names {
+							if text != "" {
+								fields[n.Name] = strings.TrimSpace(text)
+							}
+						}
+					}
+				}
+
+				return strings.TrimSpace(doc.Text()), fields
+			}
+		}
+	}
+
+	return "", nil
+}

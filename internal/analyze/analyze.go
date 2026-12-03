@@ -42,6 +42,12 @@ type Handler struct {
 	Notes      []string
 }
 
+// Field is one key of a map literal response body.
+type Field struct {
+	Name string
+	Type types.Type
+}
+
 // Binding is a route model lookup: model.FromRoute[T](r, Param).
 type Binding struct {
 	Param string
@@ -52,6 +58,7 @@ type Binding struct {
 type Response struct {
 	Status      int
 	Type        types.Type // JSON body type; nil for none
+	Fields      []Field    // keys of a map literal body, such as map[string]string{"a": x}
 	ContentType string     // "" means application/json when Type is set
 	Error       bool       // framework error body {message}
 }
@@ -208,9 +215,9 @@ func (a *analyzer) webCall(name string, c *ast.CallExpr, info *types.Info) {
 	add := func(r Response) { a.h.Responses = append(a.h.Responses, r) }
 	switch name {
 	case "JSON":
-		add(Response{Status: http.StatusOK, Type: info.TypeOf(arg(c, 0))})
+		add(Response{Status: http.StatusOK, Type: info.TypeOf(arg(c, 0)), Fields: mapLiteral(info, arg(c, 0))})
 	case "Created":
-		add(Response{Status: http.StatusCreated, Type: info.TypeOf(arg(c, 0))})
+		add(Response{Status: http.StatusCreated, Type: info.TypeOf(arg(c, 0)), Fields: mapLiteral(info, arg(c, 0))})
 	case "NoContent":
 		add(Response{Status: http.StatusNoContent})
 	case "Text":
@@ -231,6 +238,32 @@ func (a *analyzer) webCall(name string, c *ast.CallExpr, info *types.Info) {
 		// The error's status comes from what produced it (validation, a
 		// missing model, ...), which the request reads already record.
 	}
+}
+
+// mapLiteral returns the keys and value types of a map literal whose keys
+// are all string constants, such as map[string]any{"id": id, "ok": true}.
+func mapLiteral(info *types.Info, e ast.Expr) []Field {
+	lit, ok := ast.Unparen(e).(*ast.CompositeLit)
+	if !ok {
+		return nil
+	}
+	if _, ok := info.TypeOf(lit).Underlying().(*types.Map); !ok {
+		return nil
+	}
+	var out []Field
+	for _, el := range lit.Elts {
+		kv, ok := el.(*ast.KeyValueExpr)
+		if !ok {
+			return nil
+		}
+		k := stringConst(info, kv.Key)
+		if k == "" {
+			return nil
+		}
+		out = append(out, Field{Name: k, Type: info.TypeOf(kv.Value)})
+	}
+
+	return out
 }
 
 // callee returns the function or method a call invokes and its type

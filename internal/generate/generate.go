@@ -59,7 +59,7 @@ func Build(list []routes.Route, prog *source.Program, opts Options) Result {
 	}
 
 	b := &builder{
-		prog: prog, opts: opts, reg: schema.NewRegistry(),
+		prog: prog, opts: opts, reg: schema.NewRegistry(prog),
 		ids: map[string]int{}, tagIndex: map[string]int{},
 		responses: map[string]*spec.Response{}, schemes: map[string]*spec.SecurityScheme{},
 	}
@@ -176,7 +176,7 @@ func (b *builder) operation(r routes.Route, method string, multi bool, pathParam
 		op.Parameters = append(op.Parameters, b.queryParams(h)...)
 		if h.Body != nil {
 			op.RequestBody = &spec.RequestBody{Required: true, Content: map[string]spec.MediaType{
-				"application/json": {Schema: b.reg.For(h.Body)},
+				"application/json": {Schema: b.reg.For(deref(h.Body), schema.Input)},
 			}}
 		}
 	}
