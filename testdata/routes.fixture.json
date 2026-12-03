@@ -1,0 +1,169 @@
+[
+    {
+        "domain": "",
+        "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/up",
+        "name": "",
+        "handler": "health check",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/",
+        "name": "",
+        "handler": "app/handlers/welcome.Show",
+        "middleware": [
+            "go.laravel.com/middleware.EncryptCookies",
+            "go.laravel.com/middleware.StartSession",
+            "go.laravel.com/middleware.ValidateCSRFToken",
+            "go.laravel.com/auth.Session[app/models.User]",
+            "go.laravel.com/inertia.Middleware"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/api/version",
+        "name": "",
+        "handler": "app/routes.version",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/api/posts",
+        "name": "posts.index",
+        "handler": "app/handlers/api/posts.Index",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/api/posts/{post:slug}",
+        "name": "posts.show",
+        "handler": "app/handlers/api/posts.Show",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
+            "POST"
+        ],
+        "uri": "/api/posts",
+        "name": "posts.store",
+        "handler": "app/handlers/api/posts.Store",
+        "middleware": [
+            "go.laravel.com/auth.via[app/models.User]"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [
+            "PATCH"
+        ],
+        "uri": "/api/posts/{post}",
+        "name": "posts.update",
+        "handler": "app/handlers/api/posts.Update",
+        "middleware": [
+            "go.laravel.com/auth.via[app/models.User]"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [
+            "DELETE"
+        ],
+        "uri": "/api/posts/{post}",
+        "name": "posts.destroy",
+        "handler": "app/handlers/api/posts.Destroy",
+        "middleware": [
+            "go.laravel.com/auth.via[app/models.User]"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [
+            "POST"
+        ],
+        "uri": "/api/posts/{post}/comments",
+        "name": "posts.comments.store",
+        "handler": "app/handlers/api/comments.Store",
+        "middleware": [
+            "go.laravel.com/auth.via[app/models.User]"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [
+            "POST"
+        ],
+        "uri": "/broadcasting/auth",
+        "name": "",
+        "handler": "go.laravel.com/routing.(*Channels).Authorize",
+        "middleware": [
+            "go.laravel.com/middleware.EncryptCookies",
+            "go.laravel.com/middleware.StartSession",
+            "go.laravel.com/middleware.ValidateCSRFToken",
+            "go.laravel.com/auth.Session[app/models.User]",
+            "go.laravel.com/inertia.Middleware"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [],
+        "uri": "/{fallback...}",
+        "name": "",
+        "handler": "app/routes.Web.func1",
+        "middleware": [
+            "go.laravel.com/middleware.EncryptCookies",
+            "go.laravel.com/middleware.StartSession",
+            "go.laravel.com/middleware.ValidateCSRFToken",
+            "go.laravel.com/auth.Session[app/models.User]",
+            "go.laravel.com/inertia.Middleware"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [],
+        "uri": "/api/{fallback...}",
+        "name": "",
+        "handler": "go.laravel.com.notFound",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [],
+        "uri": "/storage/private/local/{fallback...}",
+        "name": "storage.local",
+        "handler": "go.laravel.com.mountedDisk.serve",
+        "middleware": [
+            "go.laravel.com.unparsedBody"
+        ]
+    },
+    {
+        "domain": "",
+        "methods": [],
+        "uri": "/storage/{fallback...}",
+        "name": "storage.public",
+        "handler": "go.laravel.com.mountedDisk.serve",
+        "middleware": [
+            "go.laravel.com.unparsedBody"
+        ]
+    }
+]

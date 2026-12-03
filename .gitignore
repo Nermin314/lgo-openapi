@@ -1,0 +1,5 @@
+# binaries
+/lgo-openapi
+/bin/
+*.test
+*.out
