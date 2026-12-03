@@ -1,5 +1,9 @@
 # lgo-openapi
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/Nermin314/lgo-openapi.svg)](https://pkg.go.dev/github.com/Nermin314/lgo-openapi)
+[![CI](https://github.com/Nermin314/lgo-openapi/actions/workflows/ci.yml/badge.svg)](https://github.com/Nermin314/lgo-openapi/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 OpenAPI 3.1 docs for [Laravel Go](https://github.com/laravel/go) apps, with no annotations.
 
 `lgo-openapi` reads your routes and handler code and writes an OpenAPI document.
@@ -74,6 +78,16 @@ func Options() laravel.Options {
 
 Open `http://localhost:8000/docs`. The raw document is at `/docs/openapi.json`.
 
+Run `go generate ./docs` again whenever your routes, handlers or forms change, and commit
+`openapi.json` with the code. To try it without wiring anything up, print the document for
+an existing app:
+
+```sh
+go run github.com/Nermin314/lgo-openapi/cmd/lgo-openapi@latest generate -out - -v
+```
+
+By default only routes under `/api/` are documented. Pass `-include "/*"` to see everything.
+
 ## Options
 
 ```go
@@ -96,7 +110,10 @@ lgo-openapi check [flags]      exit 1 if the document is out of date (use it in 
 
   -app dir          the application directory (default ".")
   -out file         where to write (default "openapi.json", "-" for stdout)
-  -title, -version, -description, -server URL
+  -title string     the document's title (default "API")
+  -version string   the API's version (default "0.1.0")
+  -description md   the document's description (Markdown)
+  -server URL       a server URL (repeatable)
   -include glob     paths to document (default "/api/*"; repeatable)
   -exclude glob     paths to leave out (repeatable)
   -overrides file   JSON map of type name to schema, for types with custom MarshalJSON
@@ -109,6 +126,43 @@ Overrides look like this:
 ```json
 { "app/models.Money": { "type": "string", "examples": ["12.50 EUR"] } }
 ```
+
+## Keep the docs in sync in CI
+
+`check` regenerates the document in memory and fails if the committed file differs. Use the
+same flags as your `go:generate` line:
+
+```yaml
+# .github/workflows/docs.yml
+name: API docs
+on: [push, pull_request]
+jobs:
+  openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go tool lgo-openapi check -app . -out docs/openapi.json -title "My API"
+```
+
+## When something is missing
+
+The generator never fails on code it doesn't understand. It falls back to a plain
+`200` response and records a note. Run with `-v` to see every note:
+
+```sh
+go tool lgo-openapi generate -app . -out - -v > /dev/null
+```
+
+Common fixes:
+
+- **A response has no schema.** Return the response directly (`return web.JSON(x)`)
+  rather than storing it in a variable first.
+- **A type shows up as `{}`.** It has a custom `MarshalJSON`. Describe it with `-overrides`.
+- **A route is missing.** It is outside `/api/`, it renders an Inertia page, or it is a
+  fallback route. Use `-include` to widen the filter.
 
 ## How it works
 
@@ -136,6 +190,11 @@ always writes as required. A request lists only what its rules require.
 - `rule.Func` and other custom rules don't change the schema.
 - Laravel Go is 0.x. This tracks v0.1.1, and CI also runs against the latest framework
   release to catch breaking changes early.
+
+## Contributing
+
+Issues and pull requests are welcome. The most useful bug report is a handler that produces
+the wrong document: paste the handler, its form type, and the output of `-v`.
 
 ## Development
 
