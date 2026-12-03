@@ -63,6 +63,17 @@
     {
         "domain": "",
         "methods": [
+            "GET",
+            "HEAD"
+        ],
+        "uri": "/api/posts/{post}/comments/{comment}",
+        "name": "posts.comments.show",
+        "handler": "app/handlers/api/comments.Show",
+        "middleware": []
+    },
+    {
+        "domain": "",
+        "methods": [
             "POST"
         ],
         "uri": "/api/posts",

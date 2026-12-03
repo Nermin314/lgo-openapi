@@ -1,0 +1,352 @@
+// Package analyze reads a handler's body and reports what its OpenAPI
+// operation needs: the request body and query types, bound route models, and
+// the responses it can return.
+package analyze
+
+import (
+	"fmt"
+	"go/ast"
+	"go/constant"
+	"go/types"
+	"net/http"
+
+	"golang.org/x/tools/go/packages"
+
+	"github.com/Nermin314/lgo-openapi/internal/source"
+)
+
+// Framework import paths.
+const (
+	webPkg     = "go.laravel.com/web"
+	modelPkg   = "go.laravel.com/model"
+	authPkg    = "go.laravel.com/auth"
+	inertiaPkg = "go.laravel.com/inertia"
+)
+
+// Body kinds: how a handler reads its request body.
+const (
+	BodyValidated = "validated" // r.Validate: 400 malformed, 422 invalid
+	BodyBound     = "bound"     // r.Bind / r.JSON: 400 malformed only
+)
+
+// Handler is what one handler's body tells us.
+type Handler struct {
+	Body       types.Type // request body type, or nil
+	BodyKind   string
+	Query      types.Type // query string type, or nil
+	Bindings   []Binding
+	Responses  []Response // successes and errors the body itself returns
+	PageParam  string     // query parameter read by r.Page / r.PageNamed
+	Authorizes bool       // calls auth.Authorize: 403
+	Inertia    bool       // renders an Inertia page: not an API operation
+	Notes      []string
+}
+
+// Binding is a route model lookup: model.FromRoute[T](r, Param).
+type Binding struct {
+	Param string
+	Model types.Type
+}
+
+// Response is one possible response.
+type Response struct {
+	Status      int
+	Type        types.Type // JSON body type; nil for none
+	ContentType string     // "" means application/json when Type is set
+	Error       bool       // framework error body {message}
+}
+
+// Analyze reads fd, declared in pkg.
+func Analyze(prog *source.Program, fd *ast.FuncDecl, pkg *packages.Package) *Handler {
+	h := &Handler{}
+	a := &analyzer{prog: prog, h: h, seen: map[*ast.FuncDecl]bool{}}
+	a.function(fd, pkg, 0)
+
+	return h
+}
+
+type analyzer struct {
+	prog *source.Program
+	h    *Handler
+	seen map[*ast.FuncDecl]bool
+}
+
+func (a *analyzer) note(format string, args ...any) {
+	a.h.Notes = append(a.h.Notes, fmt.Sprintf(format, args...))
+}
+
+// function scans a function body. depth > 0 is a helper the handler returns
+// through, such as `return respond(post)`.
+func (a *analyzer) function(fd *ast.FuncDecl, pkg *packages.Package, depth int) {
+	if fd.Body == nil || a.seen[fd] {
+		return
+	}
+	a.seen[fd] = true
+	info := pkg.TypesInfo
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false // closures run elsewhere (tasks, callbacks)
+		case *ast.CallExpr:
+			a.call(n, info)
+		case *ast.ReturnStmt:
+			if len(n.Results) == 1 {
+				a.result(n.Results[0], info, pkg, depth)
+			}
+		}
+
+		return true
+	})
+}
+
+// call records request reads that don't depend on being returned.
+func (a *analyzer) call(c *ast.CallExpr, info *types.Info) {
+	fn, targs := callee(c, info)
+	if fn == nil || fn.Pkg() == nil {
+		return
+	}
+	path, name := fn.Pkg().Path(), fn.Name()
+	recv := recvName(fn)
+	switch {
+	case path == webPkg && recv == "Request":
+		switch name {
+		case "Validate", "ValidateIn":
+			a.body(firstArg(targs), BodyValidated)
+		case "ValidateInto", "ValidateInInto":
+			a.body(pointee(info, c.Args[len(c.Args)-1]), BodyValidated)
+		case "Bind", "JSON":
+			a.body(firstArg(targs), BodyBound)
+		case "BindInto", "JSONInto":
+			a.body(pointee(info, c.Args[0]), BodyBound)
+		case "Query":
+			a.h.Query = firstArg(targs)
+		case "QueryInto":
+			a.h.Query = pointee(info, c.Args[0])
+		case "Page":
+			a.h.PageParam = "page"
+		case "PageNamed":
+			a.h.PageParam = stringConst(info, c.Args[0])
+		}
+	case path == modelPkg && name == "FromRoute" && recv == "":
+		a.bind(stringConst(info, arg(c, 1)), firstArg(targs))
+	case path == modelPkg && recv == "Builder" && (name == "FromRoute" || name == "FromRouteBy"):
+		a.bind(stringConst(info, arg(c, 1)), builderModel(fn))
+	case path == authPkg && (name == "Authorize" || name == "AuthorizeFor"):
+		a.h.Authorizes = true
+	}
+}
+
+func (a *analyzer) body(t types.Type, kind string) {
+	if t == nil {
+		return
+	}
+	if a.h.Body != nil && !types.Identical(a.h.Body, t) {
+		a.note("reads two different request bodies (%s, %s); documenting the first", a.h.Body, t)
+		return
+	}
+	a.h.Body, a.h.BodyKind = t, kind
+}
+
+func (a *analyzer) bind(param string, model types.Type) {
+	if param == "" || model == nil {
+		return
+	}
+	for _, b := range a.h.Bindings {
+		if b.Param == param {
+			return
+		}
+	}
+	a.h.Bindings = append(a.h.Bindings, Binding{Param: param, Model: model})
+}
+
+// result classifies one returned expression.
+func (a *analyzer) result(e ast.Expr, info *types.Info, pkg *packages.Package, depth int) {
+	c, ok := ast.Unparen(e).(*ast.CallExpr)
+	if !ok {
+		if t := info.TypeOf(e); t != nil && isResponse(t) {
+			a.note("returns a *web.Response held in a variable (%s); its status is unknown", types.ExprString(e))
+		}
+		return
+	}
+	fn, _ := callee(c, info)
+	if fn == nil || fn.Pkg() == nil {
+		return
+	}
+	path, name, recv := fn.Pkg().Path(), fn.Name(), recvName(fn)
+
+	switch {
+	case path == webPkg && recv == "Response":
+		// res.WithStatus(code), res.WithHeader(...): classify the receiver.
+		sel, ok := c.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return
+		}
+		before := len(a.h.Responses)
+		a.result(sel.X, info, pkg, depth)
+		if name == "WithStatus" && len(a.h.Responses) > before {
+			if code, ok := intConst(info, arg(c, 0)); ok {
+				a.h.Responses[len(a.h.Responses)-1].Status = code
+			}
+		}
+	case path == webPkg && recv == "":
+		a.webCall(name, c, info)
+	case path == inertiaPkg:
+		a.h.Inertia = true
+	default:
+		if !isResponse(fn.Type().(*types.Signature).Results().At(0).Type()) {
+			return
+		}
+		if fd, dpkg := a.prog.Decl(fn); fd != nil && depth < 3 {
+			a.function(fd, dpkg, depth+1)
+			return
+		}
+		a.note("returns %s(...), which isn't followed; its responses are unknown", fn.FullName())
+	}
+}
+
+func (a *analyzer) webCall(name string, c *ast.CallExpr, info *types.Info) {
+	add := func(r Response) { a.h.Responses = append(a.h.Responses, r) }
+	switch name {
+	case "JSON":
+		add(Response{Status: http.StatusOK, Type: info.TypeOf(arg(c, 0))})
+	case "Created":
+		add(Response{Status: http.StatusCreated, Type: info.TypeOf(arg(c, 0))})
+	case "NoContent":
+		add(Response{Status: http.StatusNoContent})
+	case "Text":
+		add(Response{Status: http.StatusOK, ContentType: "text/plain"})
+	case "HTML":
+		add(Response{Status: http.StatusOK, ContentType: "text/html"})
+	case "File", "Download", "Attachment", "StreamDownload":
+		add(Response{Status: http.StatusOK, ContentType: "application/octet-stream"})
+	case "Redirect", "RedirectRoute", "Back":
+		add(Response{Status: http.StatusFound})
+	case "Abort", "Abortf":
+		if code, ok := intConst(info, arg(c, 0)); ok {
+			add(Response{Status: code, Error: true})
+		} else {
+			a.note("web.%s with a status that isn't a constant", name)
+		}
+	case "Fail":
+		// The error's status comes from what produced it (validation, a
+		// missing model, ...), which the request reads already record.
+	}
+}
+
+// callee returns the function or method a call invokes and its type
+// arguments, seeing through generic instantiation.
+func callee(c *ast.CallExpr, info *types.Info) (*types.Func, *types.TypeList) {
+	fun := ast.Unparen(c.Fun)
+	switch f := fun.(type) {
+	case *ast.IndexExpr:
+		fun = f.X
+	case *ast.IndexListExpr:
+		fun = f.X
+	}
+	var id *ast.Ident
+	switch f := fun.(type) {
+	case *ast.Ident:
+		id = f
+	case *ast.SelectorExpr:
+		id = f.Sel
+	default:
+		return nil, nil
+	}
+	fn, _ := info.Uses[id].(*types.Func)
+	if fn == nil {
+		return nil, nil
+	}
+	var targs *types.TypeList
+	if inst, ok := info.Instances[id]; ok {
+		targs = inst.TypeArgs
+	}
+
+	return fn, targs
+}
+
+// recvName returns the receiver's type name for a method, or "".
+func recvName(fn *types.Func) string {
+	sig, ok := fn.Type().(*types.Signature)
+	if !ok || sig.Recv() == nil {
+		return ""
+	}
+	t := sig.Recv().Type()
+	if p, ok := t.(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	if n, ok := t.(*types.Named); ok {
+		return n.Obj().Name()
+	}
+
+	return ""
+}
+
+func builderModel(fn *types.Func) types.Type {
+	sig := fn.Type().(*types.Signature)
+	t := sig.Recv().Type()
+	if p, ok := t.(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	if n, ok := t.(*types.Named); ok && n.TypeArgs().Len() == 1 {
+		return n.TypeArgs().At(0)
+	}
+
+	return nil
+}
+
+func isResponse(t types.Type) bool {
+	p, ok := t.(*types.Pointer)
+	if !ok {
+		return false
+	}
+	n, ok := p.Elem().(*types.Named)
+
+	return ok && n.Obj().Pkg() != nil && n.Obj().Pkg().Path() == webPkg && n.Obj().Name() == "Response"
+}
+
+func firstArg(l *types.TypeList) types.Type {
+	if l == nil || l.Len() == 0 {
+		return nil
+	}
+
+	return l.At(0)
+}
+
+func pointee(info *types.Info, e ast.Expr) types.Type {
+	if p, ok := info.TypeOf(e).(*types.Pointer); ok {
+		return p.Elem()
+	}
+
+	return nil
+}
+
+func arg(c *ast.CallExpr, i int) ast.Expr {
+	if i < len(c.Args) {
+		return c.Args[i]
+	}
+
+	return nil
+}
+
+func stringConst(info *types.Info, e ast.Expr) string {
+	if e == nil {
+		return ""
+	}
+	if tv, ok := info.Types[e]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
+		return constant.StringVal(tv.Value)
+	}
+
+	return ""
+}
+
+func intConst(info *types.Info, e ast.Expr) (int, bool) {
+	if e == nil {
+		return 0, false
+	}
+	if tv, ok := info.Types[e]; ok && tv.Value != nil && tv.Value.Kind() == constant.Int {
+		v, exact := constant.Int64Val(tv.Value)
+		return int(v), exact
+	}
+
+	return 0, false
+}

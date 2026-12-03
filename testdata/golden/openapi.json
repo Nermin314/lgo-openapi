@@ -73,9 +73,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "parameters": [
@@ -349,6 +346,53 @@
                 "$ref": "#/components/schemas/NewComment"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/posts/{post}/comments/{comment}": {
+      "get": {
+        "operationId": "posts.comments.show",
+        "tags": [
+          "Comments"
+        ],
+        "summary": "Returns one comment on the post.",
+        "x-lgo-handler": "app/handlers/api/comments.Show",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Post ID (route model binding \u2192 `models.Post`)."
+          },
+          {
+            "name": "comment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Comment ID (route model binding \u2192 `models.Comment`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comment"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -758,7 +802,7 @@
         }
       },
       "Unauthenticated": {
-        "description": "Missing or invalid bearer token.",
+        "description": "Missing or invalid credentials.",
         "content": {
           "application/json": {
             "schema": {
@@ -789,9 +833,6 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
-            },
-            "example": {
-              "message": "db: no row in posts matched the query"
             }
           }
         }

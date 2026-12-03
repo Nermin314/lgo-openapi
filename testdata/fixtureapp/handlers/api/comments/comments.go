@@ -38,3 +38,17 @@ func Store(r *web.Request) *web.Response {
 
 	return web.Created(comment)
 }
+
+// Show returns one comment on the post.
+func Show(r *web.Request) *web.Response {
+	post, err := model.FromRoute[models.Post](r, "post")
+	if err != nil {
+		return web.Fail(err)
+	}
+	comment, err := model.Query[models.Comment]().WhereEq("post_id", post.ID).FromRoute(r, "comment")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(comment)
+}

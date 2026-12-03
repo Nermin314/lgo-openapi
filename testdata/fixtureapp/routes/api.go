@@ -17,6 +17,7 @@ func API(route *routing.Router, cfg *config.Config) {
 
 	route.Get("/posts", posts.Index).Name("posts.index")
 	route.Get("/posts/{post:slug}", posts.Show).Name("posts.show")
+	route.Get("/posts/{post}/comments/{comment}", comments.Show).Name("posts.comments.show").Where("comment", routing.Number)
 
 	route.Middleware(auth.Via(apitokens.User)).Group(func(route *routing.Router) {
 		route.Post("/posts", posts.Store).Name("posts.store")

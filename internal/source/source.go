@@ -5,6 +5,7 @@ package source
 import (
 	"fmt"
 	"go/ast"
+	"go/types"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
@@ -18,8 +19,9 @@ type Program struct {
 // Load parses every package of the module in appDir.
 func Load(appDir string) (*Program, error) {
 	cfg := &packages.Config{
-		Dir:  appDir,
-		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax,
+		Dir: appDir,
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax |
+			packages.NeedImports | packages.NeedTypes | packages.NeedTypesInfo,
 	}
 	list, err := packages.Load(cfg, "./...")
 	if err != nil {
@@ -38,6 +40,47 @@ func Load(appDir string) (*Program, error) {
 	}
 
 	return p, nil
+}
+
+// FuncIn is [Program.Func] plus the package that declares it.
+func (p *Program) FuncIn(s Symbol) (*ast.FuncDecl, *packages.Package) {
+	fd := p.Func(s)
+	if fd == nil {
+		return nil, nil
+	}
+
+	return fd, p.pkgs[s.Package]
+}
+
+// Decl returns the declaration of an application function or method, and its
+// package, or nils for functions outside the application.
+func (p *Program) Decl(fn *types.Func) (*ast.FuncDecl, *packages.Package) {
+	if fn == nil || fn.Pkg() == nil {
+		return nil, nil
+	}
+	pkg := p.pkgs[fn.Pkg().Path()]
+	if pkg == nil {
+		return nil, nil
+	}
+	for _, file := range pkg.Syntax {
+		for _, decl := range file.Decls {
+			if fd, ok := decl.(*ast.FuncDecl); ok && pkg.TypesInfo.Defs[fd.Name] == fn.Origin() {
+				return fd, pkg
+			}
+		}
+	}
+
+	return nil, nil
+}
+
+// Packages returns the loaded packages.
+func (p *Program) Packages() []*packages.Package {
+	out := make([]*packages.Package, 0, len(p.pkgs))
+	for _, pkg := range p.pkgs {
+		out = append(out, pkg)
+	}
+
+	return out
 }
 
 // Func returns the declaration a symbol names: the function, the method, or

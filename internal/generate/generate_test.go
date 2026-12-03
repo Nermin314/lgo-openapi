@@ -5,6 +5,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Nermin314/lgo-openapi/internal/routes"
@@ -79,9 +80,10 @@ func TestFilters(t *testing.T) {
 	}
 }
 
-// TestFixtureGolden checks the Phase 1 fields (paths, methods, operation ids,
-// tags, summaries, path parameter names) against the hand-written target
-// spec. Later phases widen what is compared.
+// TestFixtureGolden checks the fields the generator owns so far against the
+// hand-written target spec: paths, ids, tags, summaries, parameter types,
+// request bodies, responses and security. Schema constraints from Rules()
+// (Phase 4) and component bodies (Phase 3) are compared by later tests.
 func TestFixtureGolden(t *testing.T) {
 	f, err := os.Open("../../testdata/routes.fixture.json")
 	if err != nil {
@@ -110,39 +112,109 @@ func TestFixtureGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := phase1(res.Doc), phase1(&golden); !reflect.DeepEqual(got, want) {
-		gj, _ := json.MarshalIndent(got, "", "  ")
-		wj, _ := json.MarshalIndent(want, "", "  ")
-		t.Errorf("phase 1 view differs\n--- got\n%s\n--- want\n%s", gj, wj)
+	got, want := view(res.Doc), view(&golden)
+	for k, w := range want.Ops {
+		if g, ok := got.Ops[k]; !ok {
+			t.Errorf("%s: missing", k)
+		} else if !reflect.DeepEqual(g, w) {
+			gj, _ := json.MarshalIndent(g, "", "  ")
+			wj, _ := json.MarshalIndent(w, "", "  ")
+			t.Errorf("%s differs\n--- got\n%s\n--- want\n%s", k, gj, wj)
+		}
 	}
+	for k := range got.Ops {
+		if _, ok := want.Ops[k]; !ok {
+			t.Errorf("%s: not in golden", k)
+		}
+	}
+	if !slices.Equal(got.Tags, want.Tags) {
+		t.Errorf("tags = %v, want %v", got.Tags, want.Tags)
+	}
+	if !reflect.DeepEqual(got.Schemes, want.Schemes) {
+		t.Errorf("security schemes = %v, want %v", got.Schemes, want.Schemes)
+	}
+	if !reflect.DeepEqual(got.Responses, want.Responses) {
+		t.Errorf("shared responses = %v, want %v", got.Responses, want.Responses)
+	}
+}
+
+type paramView struct {
+	Name, In, Type, Format, Description string
+	Required                            bool
 }
 
 type opView struct {
 	ID, Summary, Handler string
-	Tags, PathParams     []string
+	Tags                 []string
+	Params               []paramView
+	Body                 string
+	Responses            map[string]string // status → $ref or schema
+	Security             []map[string][]string
 }
 
 type docView struct {
-	Tags []string
-	Ops  map[string]opView // "get /api/posts"
+	Tags      []string
+	Ops       map[string]opView // "get /api/posts"
+	Schemes   map[string]spec.SecurityScheme
+	Responses map[string]string
 }
 
-func phase1(d *spec.Document) docView {
-	v := docView{Ops: map[string]opView{}}
+func view(d *spec.Document) docView {
+	v := docView{Ops: map[string]opView{}, Schemes: map[string]spec.SecurityScheme{}, Responses: map[string]string{}}
 	for _, t := range d.Tags {
 		v.Tags = append(v.Tags, t.Name)
 	}
+	if c := d.Components; c != nil {
+		for k, s := range c.SecuritySchemes {
+			v.Schemes[k] = *s
+		}
+		for k, r := range c.Responses {
+			b, _ := json.Marshal(r)
+			v.Responses[k] = string(b)
+		}
+	}
 	for p, item := range d.Paths {
 		for m, op := range item.Operations() {
-			var params []string
+			o := opView{ID: op.OperationID, Summary: op.Summary, Handler: op.Handler, Tags: op.Tags, Security: op.Security, Responses: map[string]string{}}
 			for _, prm := range op.Parameters {
+				pv := paramView{Name: prm.Name, In: prm.In, Required: prm.Required}
+				if prm.Schema != nil {
+					pv.Type, pv.Format = strings.Join(prm.Schema.Type, "|"), prm.Schema.Format
+				}
 				if prm.In == "path" {
-					params = append(params, prm.Name)
+					pv.Description = prm.Description
+				}
+				o.Params = append(o.Params, pv)
+			}
+			if op.RequestBody != nil {
+				o.Body = refOrJSON(op.RequestBody.Content["application/json"].Schema)
+			}
+			for code, r := range op.Responses {
+				switch {
+				case r.Ref != "":
+					o.Responses[code] = r.Ref
+				case r.Content != nil:
+					o.Responses[code] = r.Description + " " + refOrJSON(r.Content["application/json"].Schema)
+				default:
+					o.Responses[code] = r.Description
 				}
 			}
-			v.Ops[m+" "+p] = opView{ID: op.OperationID, Summary: op.Summary, Handler: op.Handler, Tags: op.Tags, PathParams: params}
+			v.Ops[m+" "+p] = o
 		}
 	}
 
 	return v
+}
+
+// refOrJSON prints a schema's $ref, or "inline" for schemas that Phase 3
+// fills in (their body is compared there).
+func refOrJSON(s *spec.Schema) string {
+	if s == nil {
+		return ""
+	}
+	if s.Ref != "" {
+		return s.Ref
+	}
+
+	return "inline:" + strings.Join(s.Type, "|")
 }
