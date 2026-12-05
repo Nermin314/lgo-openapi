@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 )
@@ -22,7 +23,12 @@ type retitle struct {
 	Title string `json:"title"`
 }
 
-// Retitle is Rename with a named error bag.
+func (f *retitle) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Title, rule.Max(10)))
+}
+
+// Retitle is Rename with a named error bag. Its inline rules run in place of
+// retitle's own Rules(), so the documented title has no maxLength of 10.
 func Retitle(r *web.Request) *web.Response {
 	var form retitle
 	if err := r.ValidateInInto("retitle", &form, rule.Field(&form.Title, rule.Required)); err != nil {

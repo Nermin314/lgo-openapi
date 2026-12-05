@@ -351,8 +351,9 @@ func globMatch(glob, s string) bool {
 }
 
 // bodySchema returns the request body schema. Rules passed inline to
-// r.ValidateInto belong to this operation only, so a body that has them is
-// built inline (with the type's own Rules() applied too) instead of as a $ref.
+// r.ValidateInto run in place of the form's own Rules() method, and only for
+// this operation, so a body that has them is built inline from the struct's
+// fields instead of as a $ref to the type's component.
 func (b *builder) bodySchema(h *analyze.Handler) *spec.Schema {
 	t := deref(h.Body)
 	st, ok := t.Underlying().(*types.Struct)
@@ -360,11 +361,6 @@ func (b *builder) bodySchema(h *analyze.Handler) *spec.Schema {
 		return b.reg.For(t, schema.Input)
 	}
 	s := b.reg.For(st, schema.Input)
-	if named, ok := types.Unalias(t).(*types.Named); ok {
-		for _, n := range rules.ApplyStruct(b.prog, named, s) {
-			b.note("%s", n)
-		}
-	}
 	rules.ApplyFields(b.prog, st, h.BodyRules, s)
 
 	return s

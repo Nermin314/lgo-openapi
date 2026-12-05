@@ -348,9 +348,18 @@ func TestInlineRules(t *testing.T) {
 		if !slices.Equal(s.Required, []string{"title"}) {
 			t.Errorf("%s: required = %v, want [title]", method, s.Required)
 		}
-		if method == "PATCH" {
-			if title := s.Properties.Get("title"); title == nil || title.MaxLength == nil || *title.MaxLength != 255 {
+		title := s.Properties.Get("title")
+		if title == nil {
+			t.Fatalf("%s: no title property", method)
+		}
+		switch method {
+		case "PATCH":
+			if title.MaxLength == nil || *title.MaxLength != 255 {
 				t.Errorf("PATCH: title = %s, want maxLength 255", canon(title))
+			}
+		case "PUT": // the inline rules replace retitle.Rules() and its Max(10)
+			if title.MaxLength != nil {
+				t.Errorf("PUT: title = %s, want no maxLength", canon(title))
 			}
 		}
 	}
