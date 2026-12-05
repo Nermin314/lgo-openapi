@@ -26,9 +26,17 @@ type Result struct {
 // about rules it couldn't read.
 func ApplyStruct(prog *source.Program, t *types.Named, s *spec.Schema) []string {
 	fields, notes := Parse(prog, t)
-	st, ok := t.Underlying().(*types.Struct)
-	if !ok || len(fields) == 0 {
-		return notes
+	if st, ok := t.Underlying().(*types.Struct); ok {
+		ApplyFields(prog, st, fields, s)
+	}
+
+	return notes
+}
+
+// ApplyFields applies parsed field rules to s, the object schema built for st.
+func ApplyFields(prog *source.Program, st *types.Struct, fields []Field, s *spec.Schema) {
+	if len(fields) == 0 {
+		return
 	}
 	for _, f := range fields {
 		name, ft, ok := jsonField(st, f.GoName)
@@ -49,7 +57,7 @@ func ApplyStruct(prog *source.Program, t *types.Named, s *spec.Schema) []string 
 			res.Notes = append([]string{"Optional. `null` clears it."}, res.Notes...)
 		case sometimes:
 			res.Notes = append([]string{"Optional."}, res.Notes...)
-		case res.Required:
+		case res.Required && !slices.Contains(s.Required, name):
 			s.Required = append(s.Required, name)
 		}
 		describe(&c, res.Notes)
@@ -59,8 +67,6 @@ func ApplyStruct(prog *source.Program, t *types.Named, s *spec.Schema) []string 
 	slices.SortStableFunc(s.Required, func(a, b string) int {
 		return slices.Index(s.Properties.Keys(), a) - slices.Index(s.Properties.Keys(), b)
 	})
-
-	return notes
 }
 
 // Apply turns rules into keywords on s, a property schema. field is the

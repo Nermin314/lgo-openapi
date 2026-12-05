@@ -55,17 +55,33 @@ func Parse(prog *source.Program, t *types.Named) ([]Field, []string) {
 		if f == nil || f.Pkg() == nil || f.Pkg().Path() != validationPkg || f.Name() != "For" {
 			return true
 		}
-		for _, a := range c.Args[1:] {
-			field, ok := parseField(a, info)
-			if !ok {
-				notes = append(notes, fmt.Sprintf("%s.Rules: can't read %s", t.Obj().Name(), types.ExprString(a)))
-				continue
-			}
-			fields = append(fields, field)
-		}
+		fs, ns := parseFields(c.Args[1:], info, t.Obj().Name()+".Rules")
+		fields, notes = append(fields, fs...), append(notes, ns...)
 
 		return false
 	})
+
+	return fields, notes
+}
+
+// ParseInline reads rule.Field(...) arguments passed straight to a request
+// method, as in r.ValidateInto(&form, rule.Field(&form.Name, rule.Required)).
+// where names the call in notes.
+func ParseInline(args []ast.Expr, info *types.Info, where string) ([]Field, []string) {
+	return parseFields(args, info, where)
+}
+
+func parseFields(args []ast.Expr, info *types.Info, where string) ([]Field, []string) {
+	var fields []Field
+	var notes []string
+	for _, a := range args {
+		field, ok := parseField(a, info)
+		if !ok {
+			notes = append(notes, fmt.Sprintf("%s: can't read %s", where, types.ExprString(a)))
+			continue
+		}
+		fields = append(fields, field)
+	}
 
 	return fields, notes
 }

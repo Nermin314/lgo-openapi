@@ -19,6 +19,7 @@ It reads the code you already write:
 | `route.Patch("/posts/{post}", posts.Update).Name("posts.update")` | the path, method and `operationId` |
 | `// Update changes the fields the request sends.` | the summary (the Go name is dropped) |
 | `r.Validate[EditPost]()` | the request body, plus 400 and 422 responses |
+| `r.ValidateInto(&form, rule.Field(&form.Name, rule.Required))` | the same, with the inline rules applied to that operation's body |
 | `rule.Field(&f.Title, rule.Required, rule.Between(3, 255))` | `required`, `minLength: 3`, `maxLength: 255` |
 | `validation.Sometimes[*string]` | an optional, nullable field |
 | `model.FromRoute[models.Post](r, "post")` | `{post}` typed as the model's ID, plus a 404 response |
@@ -31,7 +32,7 @@ It reads the code you already write:
 
 ## Quick start
 
-Requires Go 1.27+ and Laravel Go 0.1.
+Requires Go 1.27+ and Laravel Go 0.2.
 
 ```sh
 go get github.com/Nermin314/lgo-openapi
@@ -188,7 +189,9 @@ always writes as required. A request lists only what its rules require.
 - A response stored in a variable before it is returned has an unknown status. `-v` lists these.
 - Rules on nested structs (`&f.Address.City`) are read from the nested type's own `Rules()`.
 - `rule.Func` and other custom rules don't change the schema.
-- Laravel Go is 0.x. This tracks v0.1.1, and CI also runs against the latest framework
+- Inline rules passed to `r.QueryInto` don't change the query parameters yet. Rules in the
+  query struct's own `Rules()` do.
+- Laravel Go is 0.x. This tracks v0.2.0, and CI also runs against the latest framework
   release to catch breaking changes early.
 
 ## Contributing

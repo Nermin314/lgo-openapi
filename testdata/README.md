@@ -1,6 +1,6 @@
 # testdata
 
-- `fixtureapp/`: a Laravel Go app (skeleton `laravel/go` @ 37f2331, framework v0.1.1)
+- `fixtureapp/`: a Laravel Go app (skeleton `laravel/go` @ 37f2331, framework v0.2.0)
   with a small posts/comments JSON API. It is its own Go module (`module app`), so
   the generator's tests run against a real app. The Go tool ignores
   `testdata/`, so it never builds as part of this module.

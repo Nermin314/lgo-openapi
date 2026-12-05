@@ -128,3 +128,15 @@ func TestAnalyzeResponseHeaders(t *testing.T) {
 		t.Errorf("responses = %+v, want one 202 with a Location header", h.Responses)
 	}
 }
+
+func TestAnalyzeValidateIntoWithInlineRules(t *testing.T) {
+	for sym, want := range map[string]string{
+		"app/handlers/api/reports.Rename":  "struct{Title string \"json:\\\"title\\\"\"}",
+		"app/handlers/api/reports.Retitle": "reports.retitle",
+	} {
+		h := analyzeHandler(t, sym)
+		if name(h.Body) != want || h.BodyKind != BodyValidated {
+			t.Errorf("%s: body = %s (%s), want %s (validated)", sym, name(h.Body), h.BodyKind, want)
+		}
+	}
+}

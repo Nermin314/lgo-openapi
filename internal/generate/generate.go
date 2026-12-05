@@ -198,7 +198,7 @@ func (b *builder) operation(r routes.Route, method string, multi bool, pathParam
 		op.Parameters, queryRequired = append(op.Parameters, qp...), required
 		if h.Body != nil {
 			op.RequestBody = &spec.RequestBody{Required: true, Content: map[string]spec.MediaType{
-				"application/json": {Schema: b.reg.For(deref(h.Body), schema.Input)},
+				"application/json": {Schema: b.bodySchema(h)},
 			}}
 		}
 	}
@@ -348,4 +348,24 @@ func globMatch(glob, s string) bool {
 	ok, _ := regexp.MatchString(re, s)
 
 	return ok
+}
+
+// bodySchema returns the request body schema. Rules passed inline to
+// r.ValidateInto belong to this operation only, so a body that has them is
+// built inline (with the type's own Rules() applied too) instead of as a $ref.
+func (b *builder) bodySchema(h *analyze.Handler) *spec.Schema {
+	t := deref(h.Body)
+	st, ok := t.Underlying().(*types.Struct)
+	if len(h.BodyRules) == 0 || !ok || b.prog == nil {
+		return b.reg.For(t, schema.Input)
+	}
+	s := b.reg.For(st, schema.Input)
+	if named, ok := types.Unalias(t).(*types.Named); ok {
+		for _, n := range rules.ApplyStruct(b.prog, named, s) {
+			b.note("%s", n)
+		}
+	}
+	rules.ApplyFields(b.prog, st, h.BodyRules, s)
+
+	return s
 }

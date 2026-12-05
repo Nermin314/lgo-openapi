@@ -5,7 +5,9 @@ go 1.27
 toolchain go1.27.4
 
 require (
-	go.laravel.com v0.1.1
+	github.com/pb33f/libopenapi v0.45.2
+	github.com/pb33f/libopenapi-validator v0.16.5
+	go.laravel.com v0.2.0
 	golang.org/x/tools v0.53.0
 )
 
@@ -27,8 +29,6 @@ require (
 	github.com/pb33f/go-yaml v0.2.0 // indirect
 	github.com/pb33f/jsonpath v0.8.5 // indirect
 	github.com/pb33f/jsonschema/v6 v6.0.3 // indirect
-	github.com/pb33f/libopenapi v0.45.2 // indirect
-	github.com/pb33f/libopenapi-validator v0.16.5 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
 	github.com/redis/go-redis/v9 v9.23.0 // indirect
 	github.com/rs/cors v1.11.1 // indirect

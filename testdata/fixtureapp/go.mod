@@ -6,7 +6,7 @@ ignore ./node_modules
 
 require (
 	github.com/Nermin314/lgo-openapi v0.0.0
-	go.laravel.com v0.1.1
+	go.laravel.com v0.2.0
 )
 
 require (

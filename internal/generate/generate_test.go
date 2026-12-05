@@ -320,3 +320,38 @@ func TestFixtureExact(t *testing.T) {
 		t.Errorf("generated document differs from testdata/golden/openapi.json (review, then rerun with LGO_UPDATE_GOLDEN=1)")
 	}
 }
+
+// Rules passed inline to r.ValidateInto (framework v0.2.0+) constrain the
+// body of that one operation.
+func TestInlineRules(t *testing.T) {
+	prog, err := source.Load("../../testdata/fixtureapp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := []routes.Route{
+		{Methods: []string{"PATCH"}, URI: "/api/reports/{report}/title", Handler: "app/handlers/api/reports.Rename"},
+		{Methods: []string{"PUT"}, URI: "/api/reports/{report}/title", Handler: "app/handlers/api/reports.Retitle"},
+	}
+	res := Build(list, prog, Options{})
+	if len(res.Notes) > 0 {
+		t.Errorf("unexpected notes: %v", res.Notes)
+	}
+	item := res.Doc.Paths["/api/reports/{report}/title"]
+	for method, op := range map[string]*spec.Operation{"PATCH": item.Patch, "PUT": item.Put} {
+		if op == nil || op.RequestBody == nil {
+			t.Fatalf("%s: no request body", method)
+		}
+		s := op.RequestBody.Content["application/json"].Schema
+		if s.Ref != "" {
+			t.Fatalf("%s: body is %s, want an inline schema", method, s.Ref)
+		}
+		if !slices.Equal(s.Required, []string{"title"}) {
+			t.Errorf("%s: required = %v, want [title]", method, s.Required)
+		}
+		if method == "PATCH" {
+			if title := s.Properties.Get("title"); title == nil || title.MaxLength == nil || *title.MaxLength != 255 {
+				t.Errorf("PATCH: title = %s, want maxLength 255", canon(title))
+			}
+		}
+	}
+}

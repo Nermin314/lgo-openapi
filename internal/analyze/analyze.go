@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
+	"github.com/Nermin314/lgo-openapi/internal/rules"
 	"github.com/Nermin314/lgo-openapi/internal/source"
 )
 
@@ -34,7 +35,8 @@ const (
 type Handler struct {
 	Body       types.Type // request body type, or nil
 	BodyKind   string
-	Query      types.Type // query string type, or nil
+	BodyRules  []rules.Field // rule.Field arguments passed to r.ValidateInto
+	Query      types.Type    // query string type, or nil
 	Bindings   []Binding
 	Responses  []Response // successes and errors the body itself returns
 	PageParam  string     // query parameter read by r.Page / r.PageNamed
@@ -134,7 +136,16 @@ func (a *analyzer) call(c *ast.CallExpr, info *types.Info) {
 		case "Validate", "ValidateIn":
 			a.body(firstArg(targs), BodyValidated)
 		case "ValidateInto", "ValidateInInto":
-			a.body(pointee(info, c.Args[len(c.Args)-1]), BodyValidated)
+			i := 0
+			if name == "ValidateInInto" {
+				i = 1 // the error bag comes first
+			}
+			a.body(pointee(info, arg(c, i)), BodyValidated)
+			if len(c.Args) > i+1 {
+				fields, notes := rules.ParseInline(c.Args[i+1:], info, "r."+name)
+				a.h.BodyRules = append(a.h.BodyRules, fields...)
+				a.h.Notes = append(a.h.Notes, notes...)
+			}
 		case "Bind", "JSON":
 			a.body(firstArg(targs), BodyBound)
 		case "BindInto", "JSONInto":
