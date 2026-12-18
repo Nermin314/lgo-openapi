@@ -78,7 +78,7 @@ func Index(r *web.Request) *web.Response {
 
 // Show returns one post with its comments.
 func Show(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -103,7 +103,7 @@ func Store(r *web.Request) *web.Response {
 
 // Update changes the fields the request sends.
 func Update(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -123,7 +123,7 @@ func Update(r *web.Request) *web.Response {
 
 // Destroy deletes a post.
 func Destroy(r *web.Request) *web.Response {
-	post, err := model.FromRoute[models.Post](r, "post")
+	post, err := model.FromRoute[models.Post](r)
 	if err != nil {
 		return web.Fail(err)
 	}

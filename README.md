@@ -22,17 +22,18 @@ It reads the code you already write:
 | `r.ValidateInto(&form, rule.Field(&form.Name, rule.Required))` | the same, with the inline rules applied to that operation's body |
 | `rule.Field(&f.Title, rule.Required, rule.Between(3, 255))` | `required`, `minLength: 3`, `maxLength: 255` |
 | `validation.Sometimes[*string]` | an optional, nullable field |
-| `model.FromRoute[models.Post](r, "post")` | `{post}` typed as the model's ID, plus a 404 response |
+| `model.FromRoute[models.Post](r)` or `(r, "post")` | `{post}` typed as the model's ID, plus a 404 response |
 | `.Where("comment", routing.Number)` | an integer path parameter |
 | `r.Query[PostFilters]()`, `r.Page(15)` | query parameters, including `page` |
 | `return web.JSON(post)` / `web.Created(post)` / `web.NoContent()` | 200 / 201 / 204 with the `Post` schema |
 | `web.Abort(http.StatusForbidden)` | a 403 response |
 | `auth.Via(apitokens.User)` whose guard calls `r.BearerToken()` | a bearer security scheme and 401 responses |
+| `.Or(guard)`, `.OrSession()`, `.Optional()` on `auth.Via` | alternative schemes, the session cookie, and `{}` (guests allowed, no 401) |
 | `query.Paginate(r, r.Page(15))` | the paginator envelope (`PostPaginator`) |
 
 ## Quick start
 
-Requires Go 1.27+ and Laravel Go 0.2.
+Requires Go 1.27+ and Laravel Go 0.2 or later (tested on 0.4).
 
 ```sh
 go get github.com/Nermin314/lgo-openapi
@@ -182,6 +183,18 @@ Common fixes:
 Request bodies and responses are kept separate. A response lists every field the encoder
 always writes as required. A request lists only what its rules require.
 
+## Laravel Go versions
+
+lgo-openapi has its own version numbers. This table shows which Laravel Go releases each one
+supports. The fixture app the tests run against is kept on the latest Laravel Go, and a weekly
+CI run tests against `go.laravel.com@latest` so a breaking framework release shows up quickly.
+
+| lgo-openapi | Laravel Go | Notes |
+| --- | --- | --- |
+| v0.1.5 | v0.2.0 – v0.4.0 | `FromRoute(r)` without a name, `ValidateIntoBag`, `auth.Via(...).Or/OrSession/Optional`, `null` relations on `model.Model` |
+| v0.1.4 | v0.2.0 | inline `rule.Field` arguments to `ValidateInto` |
+| v0.1.0 – v0.1.3 | v0.1.x | |
+
 ## Limitations
 
 - Handlers must be named functions or methods. Closures registered inline are listed but
@@ -191,8 +204,11 @@ always writes as required. A request lists only what its rules require.
 - `rule.Func` and other custom rules don't change the schema.
 - Inline rules passed to `r.QueryInto` don't change the query parameters yet. Rules in the
   query struct's own `Rules()` do.
-- Laravel Go is 0.x. This tracks v0.2.0, and CI also runs against the latest framework
-  release to catch breaking changes early.
+- `route:list` names every request guard chain for one user type the same way
+  (`auth.RequestGuard[app/models.User]`), so routes that share a user type get the schemes of
+  all its chains. `-v` notes when more than one guard matches.
+- Laravel Go is 0.x. This supports v0.2.0 through v0.4.0 (the fixture app runs v0.4.0), and CI
+  also runs against the latest framework release to catch breaking changes early.
 
 ## Contributing
 

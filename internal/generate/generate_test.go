@@ -2,6 +2,7 @@ package generate
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"reflect"
 	"slices"
@@ -362,5 +363,32 @@ func TestInlineRules(t *testing.T) {
 				t.Errorf("PUT: title = %s, want no maxLength", canon(title))
 			}
 		}
+	}
+}
+
+// TestGuardChain documents a route behind
+// auth.Via(AdminHeader).Or(AdminQuery).OrSession().Optional(), which route:list
+// prints as auth.RequestGuard[app/models.Admin] (Laravel Go v0.4.0).
+func TestGuardChain(t *testing.T) {
+	prog, err := source.Load("../../testdata/fixtureapp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := []routes.Route{{
+		Methods: []string{"GET"}, URI: "/api/posts", Handler: "app/handlers/api/posts.Index",
+		Middleware: []string{"go.laravel.com/auth.RequestGuard[app/models.Admin]"},
+	}}
+	res := Build(list, prog, Options{})
+	op := res.Doc.Paths["/api/posts"].Get
+	var got []string
+	for _, req := range op.Security {
+		names := slices.Sorted(maps.Keys(req))
+		got = append(got, "{"+strings.Join(names, ",")+"}")
+	}
+	if want := []string{"{apiKeyHeader}", "{apiKeyQuery}", "{sessionCookie}", "{}"}; !slices.Equal(got, want) {
+		t.Errorf("security = %v, want %v", got, want)
+	}
+	if _, ok := op.Responses["401"]; ok {
+		t.Error("guests are let through, so there is no 401")
 	}
 }

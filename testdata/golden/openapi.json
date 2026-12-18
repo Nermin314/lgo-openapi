@@ -842,8 +842,15 @@
             "format": "date-time"
           },
           "user": {
-            "$ref": "#/components/schemas/User",
-            "description": "Present only when eager-loaded (`belongs_to`)."
+            "description": "Present only when eager-loaded (`belongs_to`); null when nothing matched.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "comments": {
             "type": "array",

@@ -203,7 +203,7 @@ func (b *builder) operation(r routes.Route, method string, multi bool, pathParam
 		}
 	}
 	op.Security = b.security(r, where)
-	op.Responses = b.operationResponses(h, op.Security != nil, where)
+	op.Responses = b.operationResponses(h, requiresAuth(op.Security), where)
 	if queryRequired {
 		b.errorResponse(op.Responses, 400)
 	}

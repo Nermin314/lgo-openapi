@@ -31,7 +31,7 @@ func (f *retitle) Rules() validation.Rules {
 // retitle's own Rules(), so the documented title has no maxLength of 10.
 func Retitle(r *web.Request) *web.Response {
 	var form retitle
-	if err := r.ValidateInInto("retitle", &form, rule.Field(&form.Title, rule.Required)); err != nil {
+	if err := r.ValidateIntoBag("retitle", &form, rule.Field(&form.Title, rule.Required)); err != nil {
 		return web.Fail(err)
 	}
 

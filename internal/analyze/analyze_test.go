@@ -84,13 +84,25 @@ func TestAnalyzeBuilderFromRoute(t *testing.T) {
 }
 
 func TestGuards(t *testing.T) {
-	gs := Guards(load(t))
-	if len(gs) != 1 {
-		t.Fatalf("guards = %+v", gs)
+	got := map[string]Guard{}
+	for _, g := range Guards(load(t)) {
+		got[g.Expr] = g
 	}
-	g := gs[0]
-	if g.UserType != "app/models.User" || g.Expr != "apitokens.User" || g.Scheme != "bearer" {
-		t.Errorf("guard = %+v", g)
+	if len(got) != 3 {
+		t.Fatalf("guards = %+v", got)
+	}
+	if g := got["apitokens.User"]; g.UserType != "app/models.User" || g.Scheme != "bearer" || g.Optional || g.Session {
+		t.Errorf("User guard = %+v", g)
+	}
+	// auth.Via(AdminHeader).Or(AdminQuery).OrSession().Optional()
+	for expr, want := range map[string]Guard{
+		"AdminHeader": {Scheme: "header", Name: "X-Admin-Key"},
+		"AdminQuery":  {Scheme: "query", Name: "api_key"},
+	} {
+		g := got[expr]
+		if g.UserType != "app/models.Admin" || g.Scheme != want.Scheme || g.Name != want.Name || !g.Optional || !g.Session {
+			t.Errorf("%s guard = %+v", expr, g)
+		}
 	}
 }
 

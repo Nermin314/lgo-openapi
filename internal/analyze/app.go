@@ -12,18 +12,21 @@ const routingPkg = "go.laravel.com/routing"
 
 // Guard is an auth.Via request guard and how it reads credentials.
 type Guard struct {
-	UserType string // "app/models.User", as route:list prints it in auth.via[...]
+	UserType string // "app/models.User", as route:list prints it in auth.RequestGuard[...]
 	Expr     string // "apitokens.User"
 	Scheme   string // "bearer", "basic", "header", "query", "cookie", or "" if unknown
 	Name     string // header, query or cookie name for the key schemes
 	Reads    string // the call that gave it away, for the description
+	Optional bool   // its chain calls .Optional(): guests get through
+	Session  bool   // its chain calls .OrSession(): the session cookie also works
 }
 
-// Guards finds every auth.Via(guard) in the application and inspects each
-// guard function.
+// Guards finds every auth.Via(guard) in the application, with the guards its
+// chain adds through .Or(guard) (Laravel Go v0.4.0+), and inspects each guard
+// function.
 func Guards(prog *source.Program) []Guard {
 	var out []Guard
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	for _, pkg := range prog.Packages() {
 		info := pkg.TypesInfo
 		for _, file := range pkg.Syntax {
@@ -32,32 +35,87 @@ func Guards(prog *source.Program) []Guard {
 				if !ok {
 					return true
 				}
-				fn, targs := callee(c, info)
-				if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != authPkg || fn.Name() != "Via" || len(c.Args) != 1 {
+				ch, ok := guardChain(c, info)
+				if !ok {
 					return true
 				}
-				g := Guard{Expr: types.ExprString(c.Args[0])}
-				if t := firstArg(targs); t != nil {
-					g.UserType = types.TypeString(t, nil)
-				}
-				if key := g.UserType + "|" + g.Expr; seen[key] {
-					return true
-				} else {
-					seen[key] = true
-				}
-				if gf := funcOf(info, c.Args[0]); gf != nil {
-					if fd, gpkg := prog.Decl(gf); fd != nil {
-						inspectGuard(fd, gpkg.TypesInfo, &g)
+				for _, e := range ch.guards {
+					g := Guard{UserType: ch.userType, Expr: types.ExprString(e), Optional: ch.optional, Session: ch.session}
+					key := g.UserType + "|" + g.Expr
+					if i, dup := seen[key]; dup {
+						out[i].Optional = out[i].Optional || g.Optional
+						out[i].Session = out[i].Session || g.Session
+						continue
 					}
+					seen[key] = len(out)
+					if gf := funcOf(info, e); gf != nil {
+						if fd, gpkg := prog.Decl(gf); fd != nil {
+							inspectGuard(fd, gpkg.TypesInfo, &g)
+						}
+					}
+					out = append(out, g)
 				}
-				out = append(out, g)
 
-				return true
+				return false // the chain's inner calls are already read
 			})
 		}
 	}
 
 	return out
+}
+
+// chain is one auth.Via(a).Or(b).OrSession().Optional() expression.
+type chain struct {
+	userType          string
+	guards            []ast.Expr
+	optional, session bool
+}
+
+// guardChain reads the chain that c ends, walking back to its auth.Via call.
+// It reports false for anything else, including a chain started from a
+// variable rather than from auth.Via itself.
+func guardChain(c *ast.CallExpr, info *types.Info) (chain, bool) {
+	var ch chain
+	for {
+		fn, targs := callee(c, info)
+		if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != authPkg {
+			return ch, false
+		}
+		if fn.Name() == "Via" && recvName(fn) == "" {
+			if len(c.Args) != 1 {
+				return ch, false
+			}
+			if t := firstArg(targs); t != nil {
+				ch.userType = types.TypeString(t, nil)
+			}
+			ch.guards = append([]ast.Expr{c.Args[0]}, ch.guards...)
+
+			return ch, true
+		}
+		if recvName(fn) != "RequestGuard" {
+			return ch, false
+		}
+		switch fn.Name() {
+		case "Or":
+			if len(c.Args) != 1 {
+				return ch, false
+			}
+			ch.guards = append([]ast.Expr{c.Args[0]}, ch.guards...)
+		case "Optional":
+			ch.optional = true
+		case "OrSession":
+			ch.session = true
+		default:
+			return ch, false
+		}
+		sel, ok := ast.Unparen(c.Fun).(*ast.SelectorExpr)
+		if !ok {
+			return ch, false
+		}
+		if c, ok = ast.Unparen(sel.X).(*ast.CallExpr); !ok {
+			return ch, false
+		}
+	}
 }
 
 func inspectGuard(fd *ast.FuncDecl, info *types.Info, g *Guard) {

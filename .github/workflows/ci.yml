@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays: try the newest Laravel Go even when nothing was pushed
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,9 +32,10 @@ jobs:
           -out testdata/golden/openapi.json
 
   latest-framework:
-    # Laravel Go is 0.x: catch breaking changes early without failing the build.
+    # Laravel Go is 0.x: catch breaking changes early. Pushes and pull requests
+    # stay green; the weekly run fails visibly (GitHub emails the owner).
     runs-on: ubuntu-latest
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name != 'schedule' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

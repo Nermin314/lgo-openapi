@@ -1,6 +1,6 @@
 # Recorded responses — go.laravel.com v0.1.1, fixture app, 2026-12-03
 
-Re-checked against v0.2.0 on 2026-12-05: every case below is unchanged.
+Re-checked against v0.2.0 on 2026-12-05 and v0.4.0 on 2026-12-18: every case below is unchanged.
 
 All requests sent with `Accept: application/json`. The error bodies come from the framework, not the app.
 

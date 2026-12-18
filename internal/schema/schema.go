@@ -23,6 +23,9 @@ const (
 	Input
 )
 
+// modelStatePkg declares model.Model, an alias since Laravel Go v0.4.0.
+const modelStatePkg = "go.laravel.com/internal/modelstate"
+
 // ULIDPattern matches a ULID in Crockford base32.
 const ULIDPattern = "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
 
@@ -204,6 +207,7 @@ func (r *Registry) object(st *types.Struct, named *types.Named, m Mode) *spec.Sc
 	if named != nil {
 		_, fieldDocs = r.docs(named)
 	}
+	tracked := tracksRelations(st)
 	for i := range st.NumFields() {
 		f := st.Field(i)
 		tag := reflect.StructTag(st.Tag(i))
@@ -250,7 +254,14 @@ func (r *Registry) object(st *types.Struct, named *types.Named, m Mode) *spec.Sc
 		}
 		if rel := tag.Get("model"); rel != "" {
 			kind, _, _ := strings.Cut(rel, ",")
-			fs = describe(fs, "Present only when eager-loaded (`"+kind+"`).")
+			text := "Present only when eager-loaded (`" + kind + "`)."
+			if tracked && sendsNull(f.Type(), kind, opts) {
+				// Laravel Go v0.4.0+: a loaded relationship that matched
+				// nothing is written as null rather than left out.
+				fs = Nullable(fs)
+				text = "Present only when eager-loaded (`" + kind + "`); null when nothing matched."
+			}
+			fs = describe(fs, text)
 			omit = true
 		}
 		if d := fieldDocs[f.Name()]; d != "" {
@@ -413,6 +424,37 @@ func dbOpts(tag reflect.StructTag) []string {
 	parts := strings.Split(tag.Get("db"), ",")
 
 	return parts[1:]
+}
+
+// tracksRelations reports whether st embeds model.Model by value, which makes
+// the framework remember which relationships it loaded.
+func tracksRelations(st *types.Struct) bool {
+	for i := range st.NumFields() {
+		f := st.Field(i)
+		if !f.Embedded() || f.Name() != "Model" {
+			continue
+		}
+		if n, ok := types.Unalias(f.Type()).(*types.Named); ok && n.Obj().Pkg() != nil &&
+			n.Obj().Pkg().Path() == modelStatePkg && n.Obj().Name() == "Model" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// sendsNull reports whether a relationship field on a tracked model is
+// written as null once loaded with no match: pointer and interface fields
+// tagged omitzero, except counts and has-one-of-many style options
+// (internal/modelstate/json.go, responseFor).
+func sendsNull(t types.Type, kind, opts string) bool {
+	switch t.Underlying().(type) {
+	case *types.Pointer, *types.Interface:
+	default:
+		return false
+	}
+
+	return kind != "count" && !strings.Contains(kind, "=") && hasOpt(opts, "omitzero")
 }
 
 func deref(t types.Type) types.Type {

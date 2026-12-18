@@ -45,7 +45,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	comment, err := model.Query[models.Comment]().WhereEq("post_id", post.ID).FromRoute(r, "comment")
+	comment, err := model.Query[models.Comment]().WhereEq("post_id", post.ID).FromRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}

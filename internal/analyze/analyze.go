@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 
+	"go.laravel.com/str"
 	"golang.org/x/tools/go/packages"
 
 	"github.com/Nermin314/lgo-openapi/internal/rules"
@@ -52,7 +53,8 @@ type Field struct {
 	Type types.Type
 }
 
-// Binding is a route model lookup: model.FromRoute[T](r, Param).
+// Binding is a route model lookup: model.FromRoute[T](r, Param), or
+// model.FromRoute[T](r) with Param inferred from T.
 type Binding struct {
 	Param string
 	Model types.Type
@@ -135,9 +137,9 @@ func (a *analyzer) call(c *ast.CallExpr, info *types.Info) {
 		switch name {
 		case "Validate", "ValidateIn":
 			a.body(firstArg(targs), BodyValidated)
-		case "ValidateInto", "ValidateInInto":
+		case "ValidateInto", "ValidateIntoBag", "ValidateInInto": // ValidateInInto before v0.4.0
 			i := 0
-			if name == "ValidateInInto" {
+			if name != "ValidateInto" {
 				i = 1 // the error bag comes first
 			}
 			a.body(pointee(info, arg(c, i)), BodyValidated)
@@ -163,10 +165,10 @@ func (a *analyzer) call(c *ast.CallExpr, info *types.Info) {
 				a.h.IntParams = append(a.h.IntParams, p)
 			}
 		}
-	case path == modelPkg && name == "FromRoute" && recv == "":
-		a.bind(stringConst(info, arg(c, 1)), firstArg(targs))
+	case path == modelPkg && (name == "FromRoute" || name == "FromRouteBy") && recv == "":
+		a.bind(routeParam(c, info, firstArg(targs)), firstArg(targs))
 	case path == modelPkg && recv == "Builder" && (name == "FromRoute" || name == "FromRouteBy"):
-		a.bind(stringConst(info, arg(c, 1)), builderModel(fn))
+		a.bind(routeParam(c, info, builderModel(fn)), builderModel(fn))
 	case path == authPkg && (name == "Authorize" || name == "AuthorizeFor"):
 		a.h.Authorizes = true
 	}
@@ -385,6 +387,26 @@ func recvName(fn *types.Func) string {
 	}
 	if n, ok := t.(*types.Named); ok {
 		return n.Obj().Name()
+	}
+
+	return ""
+}
+
+// routeParam is the route parameter a FromRoute(r, param) or
+// FromRouteBy(r, param, column) call reads. Since Laravel Go v0.4.0,
+// FromRoute(r) infers it from the model: blog_post for BlogPost.
+func routeParam(c *ast.CallExpr, info *types.Info, model types.Type) string {
+	if len(c.Args) > 1 {
+		return stringConst(info, c.Args[1])
+	}
+	if len(c.Args) == 0 || c.Ellipsis.IsValid() {
+		return ""
+	}
+	if p, ok := types.Unalias(model).(*types.Pointer); ok {
+		model = p.Elem()
+	}
+	if n, ok := types.Unalias(model).(*types.Named); ok {
+		return str.Snake(n.Obj().Name())
 	}
 
 	return ""

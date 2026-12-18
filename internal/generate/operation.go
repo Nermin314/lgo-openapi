@@ -128,13 +128,16 @@ func (b *builder) queryParams(h *analyze.Handler) ([]spec.Parameter, bool) {
 	return out, anyRequired
 }
 
-// security maps a route's auth middleware to security requirements.
+// Request guard middleware as route:list prints it: auth.RequestGuard[U]
+// since Laravel Go v0.4.0, auth.via[U] before.
+var guardPrefixes = []string{"go.laravel.com/auth.RequestGuard[", "go.laravel.com/auth.via["}
+
+// security maps a route's auth middleware to security requirements. An empty
+// requirement ({}) means guests are let through too.
 func (b *builder) security(r routes.Route, where string) []map[string][]string {
 	var reqs []map[string][]string
 	for _, m := range r.Middleware {
-		switch {
-		case strings.HasPrefix(m, "go.laravel.com/auth.via["):
-			user := strings.TrimSuffix(strings.TrimPrefix(m, "go.laravel.com/auth.via["), "]")
+		if user, ok := guardUser(m); ok {
 			var matched []analyze.Guard
 			for _, g := range b.guards {
 				if g.UserType == user {
@@ -144,7 +147,9 @@ func (b *builder) security(r routes.Route, where string) []map[string][]string {
 			if len(matched) > 1 {
 				b.note("%s: %d auth.Via guards return %s; listing all of them as alternatives", where, len(matched), user)
 			}
+			var optional, session bool
 			for _, g := range matched {
+				optional, session = optional || g.Optional, session || g.Session
 				name, scheme := guardScheme(g)
 				if scheme == nil {
 					b.note("%s: can't tell how guard %s reads credentials", where, g.Expr)
@@ -153,16 +158,47 @@ func (b *builder) security(r routes.Route, where string) []map[string][]string {
 				b.schemes[name] = scheme
 				reqs = append(reqs, map[string][]string{name: {}})
 			}
-		case m == "go.laravel.com/auth.Authenticate":
-			b.schemes["sessionCookie"] = &spec.SecurityScheme{
-				Type: "apiKey", In: "cookie", Name: b.opts.SessionCookie,
-				Description: "The session cookie set by logging in (`auth.Authenticate`).",
+			if session {
+				reqs = append(reqs, b.sessionCookie("The session cookie set by logging in (`auth.Via(...).OrSession()`)."))
 			}
-			reqs = append(reqs, map[string][]string{"sessionCookie": {}})
+			if optional {
+				reqs = append(reqs, map[string][]string{})
+			}
+			continue
+		}
+		if m == "go.laravel.com/auth.Authenticate" {
+			reqs = append(reqs, b.sessionCookie("The session cookie set by logging in (`auth.Authenticate`)."))
 		}
 	}
 
 	return reqs
+}
+
+// guardUser returns U from an auth.RequestGuard[U] middleware name.
+func guardUser(m string) (string, bool) {
+	for _, p := range guardPrefixes {
+		if rest, ok := strings.CutPrefix(m, p); ok {
+			return strings.TrimSuffix(rest, "]"), true
+		}
+	}
+
+	return "", false
+}
+
+// sessionCookie registers the session cookie scheme, described by whichever
+// middleware asks for it first, and returns a requirement for it.
+func (b *builder) sessionCookie(desc string) map[string][]string {
+	if b.schemes["sessionCookie"] == nil {
+		b.schemes["sessionCookie"] = &spec.SecurityScheme{Type: "apiKey", In: "cookie", Name: b.opts.SessionCookie, Description: desc}
+	}
+
+	return map[string][]string{"sessionCookie": {}}
+}
+
+// requiresAuth reports whether reqs turn guests away: there is at least one
+// requirement and none of them is empty.
+func requiresAuth(reqs []map[string][]string) bool {
+	return len(reqs) > 0 && !slices.ContainsFunc(reqs, func(r map[string][]string) bool { return len(r) == 0 })
 }
 
 func guardScheme(g analyze.Guard) (string, *spec.SecurityScheme) {
